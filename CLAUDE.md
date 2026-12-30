@@ -67,8 +67,11 @@ A new test file is `test/<name>_tests.jl`, listed in `TEST_FILES` in
   opposite dyad** (`CODE.md`, "`ð` and `ð̄`").
 - **`EquiangularGrid`'s quadrature is exact to `ℓ_max` only,** not for a
   product of two band-limited fields.
-- **The first transform of a new `(s, ℓ_max)` is not thread-safe**
-  (`CODE.md`, "Known limitations").
+- **Transform only through `transform` and `evaluate`** (`src/modes.jl`).
+  `ash_transform` and `ash_evaluate` called from several tasks return wrong
+  numbers without an error, even under a lock (`CODE.md`, "Known limitations").
+- **A provider's derivative index is last,** `∂g[a, b, i] = ∂_i g_ab`, and
+  TreeGeneralizedHarmonic's pointwise algebra has it first.
 - **FastSphericalHarmonics looks unused** in `src/`; loading it is what makes
   the transforms exist.
 
@@ -78,7 +81,8 @@ A new test file is `test/<name>_tests.jl`, listed in `TEST_FILES` in
 - `Manifest.toml` files are gitignored. `test/Project.toml` takes the package
   by path and SpacetimeMetrics from its GitHub `main`, through `[sources]`.
   The sibling checkouts under `~/src/jl` are not what the tests see; do not
-  edit them from here.
+  edit them from here. The package itself has SpacetimeMetrics as a weak
+  dependency, for the analytic providers in `ext/`.
 - AbstractSphericalHarmonics comes from General, `"1.2"`. HDF5 stays at
   `"0.17"` with TreeAMR and TreeGeneralizedHarmonic.
 - Julia 1.13, the floor of every Tree* package.

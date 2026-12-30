@@ -1,9 +1,9 @@
 # TreeWaveExtract — Design
 
-**Status.** Step 0 of `PLAN.md`: the scaffolding and the conventions. The
-package loads its dependencies and exports nothing. Everything under [The
-design](#the-design) is planned, not built; `PLAN.md` says which step builds
-what, and `HISTORY.md` who decided it and when.
+**Status.** Steps 0 and 1 of `PLAN.md`: the conventions, and [the worldtube
+data](#the-worldtube-data), the first of the three layers under [The
+design](#the-design). The other two are planned, not built; `PLAN.md` says
+which step builds what, and `HISTORY.md` who decided it and when.
 
 **Contents**
 
@@ -18,6 +18,13 @@ what, and `HISTORY.md` who decided it and when.
   - [The dyad and the Bondi–Sachs variables](#the-dyad-and-the-bondisachs-variables)
   - [The compactified radius and `H`](#the-compactified-radius-and-h)
   - [Strain, news and `Ψ₄`](#strain-news-and-ψ₄)
+- [The worldtube data](#the-worldtube-data)
+  - [Spheres](#spheres)
+  - [The provider](#the-provider)
+  - [The analytic providers](#the-analytic-providers)
+  - [The sampled quantities](#the-sampled-quantities)
+  - [The modes of the worldtube data](#the-modes-of-the-worldtube-data)
+  - [The worldtube file](#the-worldtube-file)
 - [Where the papers disagree](#where-the-papers-disagree)
 - [SpECTRE's analytic test solutions](#spectres-analytic-test-solutions)
 - [Tests](#tests)
@@ -63,6 +70,8 @@ TreeGeneralizedHarmonic's `GHADMProvider`:
 - `provider(xs)` returns `g_ab`, `∂_i g_ab` and `∂_t g_ab` at the points
   `xs`, in Cartesian components;
 - a second kind adds `∂_i∂_j g_ab` and `∂_i∂_t g_ab`, for `Ψ₄` only.
+
+The exact interface is [below](#the-provider).
 
 So TreeGeneralizedHarmonic depends on this package, not the other way round.
 The tests here use analytic providers.
@@ -261,6 +270,184 @@ The derivative at fixed Bondi radius is
   tetrad, Eq. (81). It is `h` and not `h̄` on the right: `Ψ₄` has spin weight
   `−2`, as `h₊ − i h×` has, and `h̄` has `+2`.
 
+## The worldtube data
+
+### Spheres
+
+An `ExtractionSphere(center, R, ℓ_max)` is a coordinate sphere, fixed in the
+Cartesian coordinates, with an `EquiangularGrid(ℓ_max)`. At its points
+
+    x = x_c + R n,    n = (sin θ cos φ, sin θ sin φ, cos θ),
+
+with the points' order and the angles of [the grid](#the-grid-and-its-values).
+
+### The provider
+
+A provider is any callable `provider(xs)`, bound to one time `t`. `xs` is an
+`AbstractArray{SVector{3,Float64}}` of any shape, Cartesian points `(x, y, z)`.
+It returns an array of the same shape whose element type is one of two
+`isbits` structs of static arrays, `Float64` throughout:
+
+| kind | field | type | meaning |
+|---|---|---|---|
+| `MetricJet1` | `g` | `SMatrix{4,4}` | `g[a, b] = g_ab` |
+| | `∂g` | `SArray{Tuple{4,4,3}}` | `∂g[a, b, i] = ∂_i g_ab` |
+| | `∂tg` | `SMatrix{4,4}` | `∂tg[a, b] = ∂_t g_ab` |
+| `MetricJet2` | `g`, `∂g`, `∂tg` | | as above |
+| | `∂∂g` | `SArray{Tuple{4,4,3,3}}` | `∂∂g[a, b, i, j] = ∂_i ∂_j g_ab` |
+| | `∂∂tg` | `SArray{Tuple{4,4,3}}` | `∂∂tg[a, b, i] = ∂_i ∂_t g_ab` |
+
+**(proposed)**
+
+- **The indices** `a, b = 1 … 4` are `(t, x, y, z)` and `i, j = 1 … 3` are
+  `(x, y, z)`. The derivative's index is last, as in SpacetimeMetrics. The
+  pointwise algebra of TreeGeneralizedHarmonic has it first.
+- **All components are stored,** and both halves of a symmetric pair have to
+  be filled.
+- **`∂_t` is at fixed Cartesian coordinates.** `∂_t² g_ab` is in neither kind:
+  `Ψ₄` does not need it in vacuum.
+- **The time is not passed.** Whoever calls `sample` states it, and a time that
+  is not the provider's is not an error.
+- **The constructors convert,** so a solver that runs in `Float32` converts at
+  the provider's exit.
+
+**`∂_t g` is the provider's business.** For a solver that has `(g, ∂_i g, Π)`
+with `Π_ab = √γ n^μ ∂_μ g_ab`, `n^μ = (1, −β^i)/α`, the pointwise
+`metric_time_derivative(g, ∂g, Π)` is
+
+    ∂_t g_ab = β^i ∂_i g_ab + (α/√γ) Π_ab
+
+(TreeGeneralizedHarmonic, `notes/formulation.md`), the lapse and the shift from
+`g` as below and `γ = det γ_ij`.
+
+### The analytic providers
+
+`analytic_provider(m, t; order = 1)` is the provider of any SpacetimeMetrics
+`AbstractMetric` at time `t`, of the first kind or, with `order = 2`, of the
+second, with that package's automatic derivatives (`dmetric`, `ddmetric`). It
+is in a package extension, `ext/TreeWaveExtractSpacetimeMetricsExt.jl`, so that
+tests and scripts have it by loading SpacetimeMetrics, which stays a weak
+dependency **(proposed)**.
+
+- **Against central differences of the metric in `BigFloat`,** for Kerr-Schild
+  holes static, spinning with a tilted axis, boosted, and all of it with an
+  offset, on a sphere of radius `20 M` off the hole: `g` to `5.1·10⁻¹⁶`,
+  `∂_i g` to `2.0·10⁻¹⁷` and `∂_t g` to `5.0·10⁻¹⁸`; for the last hole
+  `∂_i ∂_j g` to `4.6·10⁻¹⁸` and `∂_i ∂_t g` to `1.2·10⁻¹⁸`.
+- **The cost** is 0.1 µs a point for the first kind and 0.8 µs for the second.
+  Compiling the second takes 10 to 25 s for each type of metric, nearly all of
+  it in `ddmetric`.
+
+### The sampled quantities
+
+With `γ_ij = g_ij`, `β_i = g_ti` and `γ^ij` the inverse of `γ_ij`:
+
+    β^i = γ^ij β_j,        α = √(β^i β_i − g_tt)
+    ∂_r g_ab = n^i ∂_i g_ab
+
+and, for `∂` either of `∂_r` and `∂_t`, by differentiating these:
+
+    ∂α   = −(∂g_tt − 2 β^i ∂g_ti + β^i β^j ∂g_ij)/(2α)
+    ∂β^i = γ^ij (∂g_tj − β^k ∂g_jk)
+
+`∂_r` is the derivative along the coordinate radius from the sphere's centre.
+No further derivative is taken, on the sphere or in time.
+
+`sample(provider, sphere, t)` calls the provider once with all the points and
+returns a `WorldtubeSample`: `values`, a `WorldtubeValues` at each point with
+the fields `g, ∂rg, ∂tg, α, ∂rα, ∂tα, β, ∂rβ, ∂tβ`, and `jets`, the provider's
+answer, in which a second kind's derivatives are kept.
+
+- **Minkowski** gives `η`, a lapse of one and zeros exactly.
+- **On the four holes above** `∂_r g` agrees with the differenced metric to
+  `2.0·10⁻¹⁷`. SpacetimeMetrics has the lapse and the shift, `adm_decompose`,
+  but not their derivatives; against central differences of it in `BigFloat`
+  the lapse agrees to `2.1·10⁻¹⁶`, the shift to `1.2·10⁻¹⁶`, the lapse's
+  derivatives to `6.9·10⁻¹⁸` and the shift's to `1.3·10⁻¹⁷`.
+- **`metric_time_derivative`** returns `∂_t g` from `Π` to `1.3·10⁻¹⁸`.
+
+### The modes of the worldtube data
+
+`worldtube_modes(sample)` is the spin-0 transform of 42 real quantities, in the
+order and by the names of `WORLDTUBE_QUANTITIES`:
+
+- `g_tt, g_tx, g_ty, g_tz, g_xx, g_xy, g_xz, g_yy, g_yz, g_zz`, then the same
+  with `dr_` and with `dt_` in front;
+- `lapse, dr_lapse, dt_lapse`;
+- `shift_x, shift_y, shift_z`, then with `dr_` and `dt_`: `β^i`, index up.
+
+The lapse and the shift are functions of the metric and are stored all the same
+**(proposed)**: SpECTRE's input has them, and the transform of a function of
+fields is not that function of their transforms.
+
+**The modes decay geometrically,** at the rate of the nearest singularity of
+the field in complex `cos θ`. On a sphere of radius `R` a hole at a distance
+`d` from the centre gives a factor `R/d` a degree, and a centred hole boosted
+by `v` a factor `(1 + 1/γ)/v`. Measured from `l = 4` to `10` at `ℓ_max = 32`,
+as `√((2l + 1) Σ_m |f_lm|²)`:
+
+| hole | predicted | `g_tt` | `lapse` | `dr_g_xy` | `dr_shift_x` | `dt_g_tx` |
+|---|---|---|---|---|---|---|
+| `d = R/8` | 8 | 8.0000 | 8.18 | 5.71 | 6.51 | zero |
+| `v = 0.4` | 4.79 | 3.96 | 4.22 | 4.16 | 4.08 | 3.84 |
+
+Only the displaced hole's `g_tt` is free of powers of `l`. The modes from
+`l = 26` on are below `1.4·10⁻¹⁶`.
+
+**The modes are the field between the points too.** The largest error of
+`g_tt`, `dr_g_xy`, `dt_g_tx`, `dr_lapse` and `shift_x` on a grid of
+`ℓ_max = 48`, at `R = 20 M`:
+
+| `ℓ_max` | spin 0.8, centred | `d = R/8` | `v = 0.4` |
+|---|---|---|---|
+| 4 | 1.2e-7 | 6.0e-5 | 5.6e-4 |
+| 8 | 2.8e-13 | 5.9e-8 | 2.1e-6 |
+| 12 | 1.1e-15 | 3.1e-11 | 6.6e-9 |
+| 16 | 1.0e-15 | 1.3e-14 | 2.1e-11 |
+| 20 | 8.9e-16 | 1.1e-15 | 6.3e-14 |
+| 24 | 1.2e-15 | 1.3e-15 | 1.4e-15 |
+
+**Every transform goes through `transform` and `evaluate`** in `src/modes.jl`,
+which make it safe to call from several tasks ([known
+limitations](#known-limitations-and-open-questions)). They take turns, so
+threads do not make the transforms faster.
+
+### The worldtube file
+
+One HDF5 file per sphere, written by `open_worldtube` and `push!` and read by
+`read_worldtube`. It has one dataset per quantity, with the names above.
+
+- **A row** is `t`, then `Re f_{lm}, Im f_{lm}` with `m` fastest: mode `(l, m)`
+  at the 0-based columns `1 + 2(l² + l + m)` and the next. All in `Float64`,
+  `1 + 2(ℓ_max + 1)²` columns. The rows are the first dimension in C's order
+  and the last in Julia's, and are extensible.
+- **The attributes** of the root: `format`, `version` (1), `radius`, `lmax`,
+  `center`, `quantities`, and as text `signature`, `coordinates`,
+  `derivatives`, `shift`, `harmonics` and `row`.
+- **The times increase strictly;** `push!` refuses anything else, and flushes
+  after each row.
+- **`open_worldtube(path, sphere)` makes a new file** and refuses an existing
+  one. **With `restart = t`** it continues an existing one of the same sphere,
+  deletes the rows at or after `t`, by exact comparison, and refuses if the
+  datasets then differ in their rows.
+- **A row that a crash left in some datasets only** is not read, with a
+  warning, and a restart from no later than its time removes it.
+
+**(proposed)** throughout. The round trip is exact to the bit, signed zeros,
+subnormals and a NaN included, and a file restarted from its first, a middle,
+its last and no row is bit for bit that of an uninterrupted run.
+
+| `ℓ_max` | `sample` | `worldtube_modes` | `push!` | a row |
+|---|---|---|---|---|
+| 16 | 0.12 ms | 9.0 ms | 1.1 ms | 198 kB |
+| 20 | 0.21 ms | 9.9 ms | 1.0 ms | 298 kB |
+| 24 | 0.28 ms | 9.4 ms | 1.1 ms | 424 kB |
+
+(An M-series laptop, one thread, the analytic provider of a boosted spinning
+hole.) A run of `5000 M` sampled every `M/8` at `ℓ_max = 20` makes 12 GB a
+sphere. The lapse and the shift are 29 % of it, and the modes of negative `m`,
+which the fields' reality makes redundant, nearly half.
+
 ## Where the papers disagree
 
 What is followed where a source is inconsistent with itself or another. A
@@ -305,24 +492,49 @@ same name is regular at the origin and has another profile.
 
 `test/runtests.jl` runs every file of its list, or the files named as
 arguments; it has no tiers and does not use TreeAMR's shared test code
-**(proposed)**. The suite takes six seconds.
+**(proposed)**. The suite takes 45 seconds.
 
-- **`package_tests`:** the package loads the transforms' backend itself, the
-  round trip, the signature of the tests' metrics.
+- **`package_tests`:** the public names, the package loads the transforms'
+  backend itself, the round trip, the signature of the tests' metrics.
 - **`conventions_tests`:** everything marked (checked) above.
+- **`sample_tests`:** the spheres, the providers and the sampled quantities,
+  against `BigFloat` differences. Of its 30 s, 23 compile SpacetimeMetrics'
+  second derivatives, for one type of metric.
+- **`modes_tests`:** the names, the closed form of a static hole, the decay and
+  the convergence, the transforms from several tasks. The last says something
+  only on several threads.
+- **`file_tests`:** the round trip, the layout, restarts, crashes, refusals.
 
-SpacetimeMetrics is a dependency of the tests only.
+SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 
 ## Known limitations and open questions
 
-- **The transforms' plan cache is a plain `Dict`,** filled on the first use
-  of a pair `(s, ℓ_max)`, in AbstractSphericalHarmonics' extension. Two tasks
-  that transform for the first time at once can corrupt it. A threaded loop
-  over spheres has to run each transform once before it (read from the source,
-  not measured).
+- **The backend's transforms are not safe under threads,** not only the first
+  of a pair `(s, ℓ_max)`. Measured at `ℓ_max = 16` on four threads (macOS, 12
+  cores, FastTransforms 0.17):
+  - In a threaded loop over 400 fields a quarter of the results are wrong, by up
+    to `0.9` for data of order one, without an error; some runs crash. The
+    plans have work arrays, and the plan cache is a plain `Dict`.
+  - **A lock around each call is not enough:** with it, eight tasks at a time
+    had up to nine results in ten wrong, by up to `5.9`. The failing
+    part is the connection step, which runs in OpenMP; the analysis step under
+    the lock is right. The cause is not known: a likely one is that the OpenMP
+    library mistakes one of Julia's threads for another (unverified).
+  - A lock and one OpenMP thread, `ft_set_num_threads(1)` before every call,
+    gave no wrong result in some 10⁴, and are no slower: 162 µs against 189 at
+    `ℓ_max = 16`, 148 against 167 at 24, 324 against 323 at 48.
+
+  `transform` and `evaluate` in `src/modes.jl` do the last, and all of this
+  package's transforms have to go through them. **They do not protect** against
+  a caller that uses AbstractSphericalHarmonics directly in another task at the
+  same time, such as a horizon finder: the plans are shared.
 - **`ash_transform!` and `ash_evaluate!` allocate** a matrix of coefficients
-  per call, although they are in place in their arguments (read from the
-  source, not measured).
+  per call, although they are in place in their arguments. The 42 transforms of
+  `worldtube_modes` allocate 1.8 MB at `ℓ_max = 20`.
+- **A gap in a worldtube file's times is not detected.** A restart from later
+  than the last row is accepted, since the file does not know the cadence. A
+  restart time that differs from a row's by rounding leaves two rows next to
+  each other: a solver has to pass the time it wrote.
 - **SpacetimeMetrics has no Teukolsky wave.** It is `src/teukolsky.jl` in
   TreeGeneralizedHarmonic, on which this package cannot depend. Step 2 needs a
   copy in the tests, or the wave moved to SpacetimeMetrics.

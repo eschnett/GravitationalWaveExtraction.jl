@@ -4,6 +4,7 @@
 
 - [Origin](#origin)
 - [Step 0 — Scaffolding and conventions](#step-0--scaffolding-and-conventions)
+- [Step 1 — Spheres and worldtube data](#step-1--spheres-and-worldtube-data)
 
 ## Origin
 
@@ -45,3 +46,37 @@ sign has to be converted between the two codes.
 - The CI file keeps the siblings' two runs, a quick one and a scheduled one,
   without their tiers, in the slot after TreeMultiPatch's.
 - The conventions are tested in a file of their own beside the scaffolding's.
+
+## Step 1 — Spheres and worldtube data
+
+**2026-12-30.** The spheres, the provider interface with its two kinds and the
+analytic providers, the sampled quantities, their modes and the worldtube file.
+The formulas and the measured numbers are in `CODE.md`, "The worldtube data".
+
+**What it found:**
+
+- **The transforms are not safe under threads at all.** `CODE.md` had, from
+  reading the source, that only the first transform of a pair `(s, ℓ_max)` is
+  not. The test of several tasks at once failed with a lock in place, which
+  led to the measurements now under "Known limitations": the backend's OpenMP
+  step fails when it is entered from tasks on several threads, under a lock
+  too. A lock and one OpenMP thread are right, and no slower.
+- **SpacetimeMetrics has no derivatives of the lapse and the shift.** `PLAN.md`
+  asks for a comparison with them; the tests difference its `adm_decompose` in
+  `BigFloat` instead.
+- **SpacetimeMetrics' second derivatives take 10 to 25 s to compile** for each
+  type of metric, so the second kind is tested on one hole, the most general.
+
+**Proposed by step 1:**
+
+- The provider's layout: arrays of the structs `MetricJet1` and `MetricJet2`,
+  the derivative's index last, `Float64`, and `∂_t² g` in neither.
+- The provider is not asked for its time; `sample` is told it.
+- The analytic providers are a package extension on SpacetimeMetrics as a weak
+  dependency.
+- FastTransforms is a direct dependency, for `ft_set_num_threads`.
+- All 42 quantities are transformed and stored, the lapse and the shift among
+  them although the metric determines them.
+- The file's layout, and that `t` is in every dataset's rows.
+- A restart compares times exactly. A file never overwrites another, and a last
+  row that only some datasets have is left out with a warning.
