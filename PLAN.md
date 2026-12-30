@@ -8,9 +8,10 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Step 0 is done** (2026-12-30): the scaffolding, and `CODE.md` with the
-conventions and the checked literature. The design lives in `CODE.md` from
-here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
+**Steps 0 and 1 are done** (2026-12-30): the scaffolding and `CODE.md` with
+the conventions and the checked literature; then the spheres, the provider,
+the worldtube samples, their modes and the files. The design lives in
+`CODE.md` from here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
 decided](#what-erik-decided), at the end); every other choice below is
 **(proposed)**.
 
@@ -184,9 +185,24 @@ The record is `HISTORY.md`, "Step 0".**)**
 - **Kerr-Schild holes,** static, spinning and boosted: the sampled
   quantities are the analytic ones to roundoff, and the mode spectrum
   decays to roundoff by the `ℓ_max` chosen.
-- **The lapse and shift derivatives** agree with SpacetimeMetrics' own.
+- **The lapse and shift derivatives** agree with SpacetimeMetrics'
+  `adm_decompose`, differenced; it has no derivatives of its own.
 - **The file round-trips** to the bit, and a restart from an earlier time
   leaves no duplicate and no gap.
+
+**(Done 2026-12-30:** 1247 assertions at one and at four threads. Kerr-Schild
+holes, static, spinning, boosted and off-centre, are sampled to `5·10⁻¹⁶`.
+The numbers are `CODE.md`, "The worldtube data".**)** What it found:
+
+- **AbstractSphericalHarmonics' transforms are not thread-safe,** even under
+  a lock, as measured on macOS. Every transform here goes through the
+  package's `transform` and `evaluate`, which take turns and set the
+  backend to one OpenMP thread. That setting is the calling thread's and
+  stays set. The cause is upstream and not found.
+- **A file is large:** `300 kB` a row at `ℓ_max = 20`, so `12 GB` a sphere
+  for `5000 M` at `M/8`. Storing only `m ≥ 0` of these real fields would
+  halve it, and dropping the lapse and the shift would save `29 %`. Neither
+  is done.
 
 ## Step 2 — Finite-radius `Ψ₄`
 
@@ -288,8 +304,10 @@ ordering first, with SpECTRE's `WriteCceWorldtubeCoordsToFile`.
   - an equation with a regular singular point at scri⁺, for `Q` and `W`;
   - a real-linear system coupling `H` and `H̄`, one small dense solve per
     angular point.
-- **The angular operations:** `ð` and `ð̄` on a radial stack of spheres, the
-  transforms planned once, and a filter that drops the top modes.
+- **The angular operations:** `ð` and `ð̄` on a radial stack of spheres,
+  through the package's `transform` and `evaluate` only (step 1 found the
+  backend not thread-safe), and a filter that drops the top modes. The
+  hierarchy's threading, if any, is over radial points between transforms.
 - **The hierarchy's right-hand sides** in the regularity-preserving form
   of Moxon, Scheel and Teukolsky (2020).
 - **An exponential radial filter.**
@@ -394,7 +412,9 @@ Not needed for W5; ordered by what a binary's waveform needs first.
 - **The cadence:** every `M/8`, half the characteristic step, so that
   each Runge–Kutta stage has a sample.
 - **The worldtube radii on radial nodes** of the shells.
-- **The checkpoint** records the time up to which each file is valid.
+- **The checkpoint** records the time up to which each file is valid. A
+  restart passes exactly a time that was written: a gap, or a time that
+  differs by rounding, is not detected.
 
 ## What Erik decided
 
