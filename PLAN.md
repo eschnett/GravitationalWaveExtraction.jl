@@ -1,0 +1,455 @@
+# TreeWaveExtract implementation plan
+
+TreeWaveExtract extracts gravitational waves from a run of
+TreeGeneralizedHarmonic. Its production waveform comes from
+**Cauchy-characteristic extraction (CCE)**: metric data on a worldtube sphere
+in the Cauchy run are evolved along outgoing null cones to future null
+infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
+on the same spheres, at finite radius, is the first milestone and stays as a
+cross-check.
+
+**Nothing is built.** The package is `Pkg.generate`'s skeleton, and the
+directory is not a git repository yet. **Erik accepted the plan's open items
+on 2026-12-30** ([what Erik decided](#what-erik-decided), at the end); every
+other choice below is **(proposed)**.
+
+**Contents**
+
+- [Why CCE](#why-cce)
+- [The design in brief](#the-design-in-brief)
+- [Milestones](#milestones)
+- [Ground rules](#ground-rules)
+- [Step 0 — Scaffolding and conventions](#step-0--scaffolding-and-conventions)
+- [Step 1 — Spheres and worldtube data](#step-1--spheres-and-worldtube-data)
+- [Step 2 — Finite-radius `Ψ₄`](#step-2--finite-radius-ψ₄)
+- [Step 3 — Worldtube files for SpECTRE's CCE](#step-3--worldtube-files-for-spectres-cce)
+- [Step 4 — Bondi–Sachs data on the worldtube](#step-4--bondisachs-data-on-the-worldtube)
+- [Step 5 — The null cone: grid and hypersurface solves](#step-5--the-null-cone-grid-and-hypersurface-solves)
+- [Step 6 — Evolution in retarded time](#step-6--evolution-in-retarded-time)
+- [Step 7 — Scri⁺: gauge, news, strain, Weyl scalars](#step-7--scri-gauge-news-strain-weyl-scalars)
+- [Step 8 — With the solver](#step-8--with-the-solver)
+- [Step 9 — Post-processing](#step-9--post-processing)
+- [What this asks of TreeGeneralizedHarmonic](#what-this-asks-of-treegeneralizedharmonic)
+- [What Erik decided](#what-erik-decided)
+- [Literature](#literature)
+
+## Why CCE
+
+- **It needs first derivatives only.** The worldtube data are `g_ab`,
+  `∂_i g_ab` and `∂_t g_ab` on a sphere. TreeGeneralizedHarmonic evolves
+  `(g_ab, Π_ab)` and its `gh_interpolate_grad` returns both with their
+  gradients; `∂_t g_ab = β^i ∂_i g_ab + (α/√γ) Π_ab` is algebra. `Ψ₄` needs
+  `∂∂g` and `∂Π`, an interpolation request the solver does not have, and
+  second derivatives are the least smooth quantity across the shells' glues.
+- **It removes the Cauchy gauge.** The binary runs on a tracked Kerr-Schild
+  gauge source. A coordinate radial tetrad at `R = 50–100 M` then carries
+  an `O(M/R)` error that extrapolation in `1/R` removes only in part.
+- **It gives the strain without fixed-frequency integration,** the `m = 0`
+  modes and the memory included.
+- **It is separate from the solver.** It reads worldtube time series, runs
+  afterwards on one core, and is tested without a Cauchy code.
+
+What it costs: far more code than `Ψ₄`, an initial transient from the data
+on the first null cone, and waveforms in an arbitrary BMS frame.
+
+Regge–Wheeler–Zerilli extraction is not planned. It also needs first
+derivatives only, but it assumes a Schwarzschild background in
+near-standard coordinates, and it stays at finite radius.
+
+## The design in brief
+
+**Three layers**, each usable without the next:
+
+1. **Worldtube data:** spheres, sampling, modes, files.
+2. **Finite-radius `Ψ₄`** from the same spheres.
+3. **CCE:** the worldtube transformation, the characteristic evolution and
+   the extraction at scri⁺.
+
+**The solver is behind a provider.** The package never sees a mesh. It asks
+a callable for fields at a batch of points, as ApparentHorizonFinder asks
+TreeGeneralizedHarmonic's `GHADMProvider`:
+
+- `provider(xs)` returns `g_ab`, `∂_i g_ab` and `∂_t g_ab` at the points
+  `xs`, in Cartesian components;
+- a second kind adds `∂_i∂_j g_ab` and `∂_i∂_t g_ab`, for `Ψ₄` only.
+
+So TreeGeneralizedHarmonic depends on this package, not the other way
+round. The tests here use analytic providers from SpacetimeMetrics.
+
+**The algorithm** is SpECTRE's (Moxon, Scheel and Teukolsky 2020, 2023):
+
+- Bondi–Sachs variables `J, β, Q, U, W, H` with `H = ∂_u J`;
+- the radial coordinate `y = 1 − 2R/r ∈ [−1, 1]`, where `R(u, θ, φ)` is the
+  Bondi radius of the worldtube and scri⁺ is `y = 1`;
+- Gauss–Lobatto collocation in `y`, spin-weighted spherical harmonics in
+  angle through AbstractSphericalHarmonics, `ð` in mode space and products
+  in node space;
+- on each null cone, radial ODEs solved in the order `β → Q → U → W → H`,
+  each linear in its unknown;
+- `∂_u J = H` stepped explicitly;
+- at scri⁺, a transformation to asymptotically inertial coordinates, then
+  the modes of the strain, the news and `Ψ₄ … Ψ₀`.
+
+**The sizes:** `ℓ_max = 16–24`, 12–20 radial points, a step of `M/10` to
+`M/4`. SpECTRE's tutorial uses `LMax = 20` with a filter at 18, a step of
+`0.1`, and reports about six hours for a `5000 M` run.
+
+**`Float64` on the CPU only.** AbstractSphericalHarmonics' transforms
+return `ComplexF64`. The sphere sampling inside the solver's run is the
+solver's and runs where the solver runs.
+
+## Milestones
+
+- **W1 — Worldtube data.** Steps 0 and 1. *Accept:* analytic metrics
+  sampled and stored to roundoff; a restart appends without duplicates.
+- **W2 — Finite-radius `Ψ₄`.** Step 2. *Accept:* `Ψ₄` pointwise against
+  SpacetimeMetrics' Riemann tensor; the Teukolsky wave's `(2, 0)` mode in
+  sign and normalisation.
+- **W3 — A reference waveform.** Step 3. *Accept:* SpECTRE's standalone
+  CCE reads the package's worldtube file and returns the Teukolsky wave's
+  strain.
+- **W4 — CCE on analytic worldtubes.** Steps 4 to 7. *Accept:* the
+  linearised Bondi–Sachs solution's news converges spectrally; the pure
+  gauge solutions give zero news at truncation.
+- **W5 — CCE on an evolved wave.** Step 8. *Accept:* the Teukolsky wave
+  evolved on the ball gives its analytic strain at scri⁺, at the solver's
+  order, from two worldtube radii.
+- **W6 — A binary's waveform.** After TreeGeneralizedHarmonic's G7 and G8.
+
+## Ground rules
+
+TreeGeneralizedHarmonic's `PLAN.md`, "Ground rules" and "Running a step as
+an agent", apply as written there, with these differences:
+
+- **The design lives in `CODE.md`,** which step 0 creates from "The design
+  in brief". From then on this file is only the work breakdown.
+- **Every formula taken from a paper is written into `CODE.md`** with the
+  paper's equation number, before it is coded. The papers disagree in
+  signs and factors of two; `CODE.md` says which one is followed.
+- **No step needs the solver** except step 8. Tests use analytic
+  providers.
+- **Spectral tests assert convergence,** not a single error: at least
+  three resolutions, the error falling geometrically to a stated floor.
+- **Branches** are `claude/step-N-<slug>`. No merge, no push.
+
+## Step 0 — Scaffolding and conventions
+
+**Changes:**
+
+- `git init`; `Project.toml` with AbstractSphericalHarmonics,
+  FastSphericalHarmonics, HDF5, StaticArrays and LinearAlgebra;
+  SpacetimeMetrics in the tests.
+- `CLAUDE.md`, `CODE.md`, `HISTORY.md`, a `test/runtests.jl` that selects
+  files by name, CI as the sibling packages have it.
+- The skeleton's `hello` and `domath` go.
+- **`CODE.md`, "Conventions":**
+  - signature `(−+++)`, `G = c = 1`;
+  - the spin-weighted harmonics are AbstractSphericalHarmonics', with its
+    mode layout and its `ð`;
+  - the dyad `q^A` and the spin weight of each Bondi–Sachs variable;
+  - `h = h₊ − i h×` and `Ψ₄ = ∂_t² h̄` or its negative, to be fixed in
+    step 2 against the Teukolsky wave.
+
+**Accept:** the suite runs and is empty of physics; `CODE.md` has the
+conventions with their sources.
+
+## Step 1 — Spheres and worldtube data
+
+**Changes:**
+
+- **`ExtractionSphere`:** a centre, a coordinate radius `R` and an
+  `EquiangularGrid(ℓ_max)`; its points as `SVector{3}`s.
+- **The provider interface** and two analytic providers: any
+  SpacetimeMetrics `AbstractMetric`, and the same with automatic second
+  derivatives for step 2.
+- **`sample`:** the provider's values on a sphere, then `∂_r g_ab = n^i ∂_i
+  g_ab`, the lapse, the shift and their `∂_r` and `∂_t`, all algebraic.
+- **The modes:** spin-0 transforms of every Cartesian component.
+- **The file:** one HDF5 file per sphere, one extensible dataset per
+  quantity, rows of `(t, modes)`, with the radius, `ℓ_max`, the centre and
+  the conventions as attributes. Opening for append truncates rows at or
+  after the restart time.
+
+**Accept:**
+
+- **Minkowski** gives `g = η` and zero derivatives to rounding.
+- **Kerr-Schild holes,** static, spinning and boosted: the sampled
+  quantities are the analytic ones to roundoff, and the mode spectrum
+  decays to roundoff by the `ℓ_max` chosen.
+- **The lapse and shift derivatives** agree with SpacetimeMetrics' own.
+- **The file round-trips** to the bit, and a restart from an earlier time
+  leaves no duplicate and no gap.
+
+## Step 2 — Finite-radius `Ψ₄`
+
+This is TreeGeneralizedHarmonic's step B6, moved here; its design is that
+package's `CODE.md`, "The waveform".
+
+**Changes:**
+
+- **`src/weyl.jl`:** `γ`, `K`, `∂K`, the spatial Ricci tensor, `E_ij` and
+  `B_ij`, the coordinate radial tetrad by Gram–Schmidt, and `Ψ₄`, pointwise
+  from the second provider kind.
+- **The modes:** the spin `−2` transform of `R Ψ₄`, `ℓ ≤ 8`.
+- **The ADM surface integrals** of mass, momentum and angular momentum,
+  from first derivatives.
+- **The radiated energy, momentum and angular momentum** from the modes,
+  as running integrals that a checkpoint can carry.
+
+**Accept:**
+
+- **`Ψ₄` pointwise** against SpacetimeMetrics' `RiemannTensor` contracted
+  with the same tetrad, on boosted Kerr and on the Teukolsky wave, to
+  roundoff of the scale.
+- **The convention:** the sign and normalisation from the Teukolsky
+  wave's analytic strain, written into `CODE.md`.
+- **The Teukolsky wave's `(2, 0)` mode** is the analytic one; every other
+  mode is at roundoff.
+- **The ADM mass** of a static and a boosted Kerr-Schild hole at radius
+  `R`, with its `1/R` approach recorded.
+
+## Step 3 — Worldtube files for SpECTRE's CCE
+
+A reference waveform before the characteristic code exists, and afterwards
+an independent check of it.
+
+**Changes:**
+
+- **A writer for SpECTRE's "metric nodal" input.** Nodal avoids matching
+  SpECTRE's harmonic convention: the package evaluates its own modes at
+  SpECTRE's points.
+  - The points are Gauss–Legendre in `cos θ` and equally spaced in `φ`.
+  - The datasets are `gxx.dat … gzz.dat`, `Drgxx.dat …`, `Dtgxx.dat …`,
+    `Shiftx.dat …`, `DrShiftx.dat …`, `DtShiftx.dat …`, `Lapse.dat`,
+    `DrLapse.dat`, `DtLapse.dat`.
+  - Each row is the time and then `(ℓ_max + 1)(2ℓ_max + 1)` values, `θ`
+    varying fastest, with a `Legend` attribute.
+  - The file name ends in `CceRXXXX.h5`, the radius zero-padded.
+- **The run** through SpECTRE's `PreprocessCceWorldtube` and
+  `CharacteristicExtract`, as a script and a batch job.
+
+The layout above is from SpECTRE's CCE tutorial (documentation of
+2026-11-17). The step checks it against the release it uses, the point
+ordering first, with SpECTRE's `WriteCceWorldtubeCoordsToFile`.
+
+**Accept:**
+
+- **The points** agree with `WriteCceWorldtubeCoordsToFile`'s, in order.
+- **The Teukolsky wave's worldtube,** written from the analytic provider,
+  gives SpECTRE's strain equal to the analytic one after the initial
+  transient, at two radii. The number is recorded.
+- **Blocked without SpECTRE's binaries:** then the writer and the scripts
+  are the step, and the rows wait for a machine that has them.
+
+## Step 4 — Bondi–Sachs data on the worldtube
+
+**Changes:**
+
+- **The null generators:** `ℓ^μ ∝ n^μ + s^μ`, from the unit normal and the
+  sphere's outward normal, and the affine null-radius coordinates built on
+  them.
+- **The Bondi radius** `R` of the worldtube from the determinant of the
+  angular metric, with `∂_u R` and its angular derivatives.
+- **`J, β, Q, U, W, H`** on the worldtube, and the radial derivatives the
+  hierarchy's boundary conditions need.
+- **The analytic worldtubes** used from here on, each as a provider or
+  directly as Bondi–Sachs data:
+  - the linearised Bondi–Sachs solution (Bishop 2005), `ℓ = 2` and `3`;
+  - the Teukolsky wave;
+  - Schwarzschild in Kerr-Schild coordinates, at rest, translated
+    periodically ("bouncing") and in rotating coordinates;
+  - a gauge wave on Minkowski.
+
+**Accept:**
+
+- **Schwarzschild at rest:** `J = 0`, `β = 0`, `U = 0`, `R` the coordinate
+  radius and `W = −2M/R²`, to roundoff.
+- **The linearised solution:** the worldtube values of `J, β, U, W` are
+  the analytic ones, with an error that is second order in the amplitude.
+- **Spin weights:** each quantity transforms with its stated weight under
+  a rotation of the dyad.
+- **A rotated sphere grid** gives the same modes after rotating back.
+
+## Step 5 — The null cone: grid and hypersurface solves
+
+**Changes:**
+
+- **The radial grid:** Gauss–Lobatto points in `y`, the differentiation
+  matrix, and the three radial solvers:
+  - an indefinite integral, for `β` and `U`;
+  - an equation with a regular singular point at scri⁺, for `Q` and `W`;
+  - a real-linear system coupling `H` and `H̄`, one small dense solve per
+    angular point.
+- **The angular operations:** `ð` and `ð̄` on a radial stack of spheres, the
+  transforms planned once, and a filter that drops the top modes.
+- **The hierarchy's right-hand sides** in the regularity-preserving form
+  of Moxon, Scheel and Teukolsky (2020).
+- **An exponential radial filter.**
+
+**Accept:**
+
+- **Each radial solver** on manufactured data: exact for polynomials it
+  can represent, geometric convergence otherwise.
+- **The hierarchy on the linearised solution:** given the analytic `J` on
+  a cone, `β, Q, U, W, H` agree with the analytic ones through the volume,
+  converging in the radial points and in `ℓ_max`.
+- **Schwarzschild** gives `H = 0` to roundoff.
+- **The cost** of one hierarchy solve at `ℓ_max = 16, 20, 24`.
+
+## Step 6 — Evolution in retarded time
+
+**Changes:**
+
+- **`∂_u J = H`** at fixed `y`, with the term from the moving grid,
+  `(1 − y)(∂_u R / R) ∂_y J`.
+- **The stepper:** classical Runge–Kutta with a step of two worldtube
+  samples, so that every stage falls on a sample and nothing is
+  interpolated in time.
+- **The data on the first cone:** `J = A(1 − y) + B(1 − y)³`, matched to
+  the worldtube's `J` and `∂_y J`. Better data wait for step 9.
+- **A checkpoint** of the characteristic state, so that the extraction
+  follows a Cauchy run that is still going.
+
+**Accept:**
+
+- **The linearised solution** stays the analytic one for many periods,
+  converging in space and at fourth order in the step.
+- **Schwarzschild** at rest stays stationary; bouncing and rotating, the
+  evolution is stable to `1000 M`.
+- **Noise on the worldtube** at roundoff level does not grow.
+- **The step limit** is recorded against `ℓ_max` and the radial points.
+
+## Step 7 — Scri⁺: gauge, news, strain, Weyl scalars
+
+**Changes:**
+
+- **The partially flat gauge:** angular coordinates evolved so that the
+  asymptotic `U` vanishes, applied to the worldtube data before the
+  hierarchy, with the spin-weighted interpolation on the sphere it needs.
+- **The inertial retarded time** at scri⁺, and interpolation of the
+  outputs to uniform inertial time.
+- **The outputs:** the modes of the strain, the news and `Ψ₄ … Ψ₀`, in
+  HDF5, with the conventions as attributes.
+- **The diagnostics:** the Bianchi identities among the outputs at scri⁺.
+
+**Accept:**
+
+- **The linearised solution's news** is the analytic one, converging
+  spectrally.
+- **The Teukolsky wave's strain** is the analytic one, from two worldtube
+  radii.
+- **The gauge solutions** — the bouncing and the rotating hole, the gauge
+  wave — give zero news at truncation.
+- **The Bianchi violations** converge.
+- **SpECTRE's output** on step 3's files agrees, to the two codes'
+  truncation, once its rows exist.
+
+## Step 8 — With the solver
+
+In TreeGeneralizedHarmonic, on the cube and the shells, with no hole.
+
+**Changes there:** [what this asks of
+TreeGeneralizedHarmonic](#what-this-asks-of-treegeneralizedharmonic).
+
+**Accept:**
+
+- **The evolved Teukolsky wave's strain at scri⁺** is the analytic one,
+  converging at the solver's order `q` at three resolutions, from two
+  worldtube radii.
+- **Finite-radius `Ψ₄`** extrapolated in `1/R` agrees with CCE's `Ψ₄`.
+- **The worldtube's cost** against a right-hand side, and the file's size
+  per `M`.
+- **MPI:** the same file at one and three ranks.
+
+## Step 9 — Post-processing
+
+Not needed for W5; ordered by what a binary's waveform needs first.
+
+- **Cutting the transient** of the first cone, and better data there
+  (SpECTRE's "conformal factor" and "Cauchy second order" choices).
+- **Finite-radius `Ψ₄`:** extrapolation in `1/R`, and the strain by
+  fixed-frequency integration (Reisswig and Pollney 2011).
+- **The BMS frame:** fixing the supertranslation and the centre of mass.
+  Whether this is built here or left to the `scri` package is open.
+
+## What this asks of TreeGeneralizedHarmonic
+
+- **Step B6 shrinks to the adapter.** `src/weyl.jl` and
+  `src/extraction.jl` are this package's steps 1 and 2.
+- **A provider** over `gh_interpolate_grad` that returns `g_ab`, `∂_i g_ab`
+  and `∂_t g_ab`, on the ball through the atlas.
+- **A second interpolation request** with second derivatives, for `Ψ₄`
+  only. CCE does not need it.
+- **`evolve!(; extract)`:** the sampling at the boundaries of a chunk's
+  pieces, after a ghost fill, on rank 0 through `interpolate_state`.
+- **The cadence:** every `M/8`, half the characteristic step, so that
+  each Runge–Kutta stage has a sample.
+- **The worldtube radii on radial nodes** of the shells.
+- **The checkpoint** records the time up to which each file is valid.
+
+## What Erik decided
+
+**Decided by Erik on 2026-12-30,** by accepting the plan's open items as
+they were proposed:
+
+1. **Step B6 moves here.** `Ψ₄` and the sphere extraction are this
+   package's steps 1 and 2, and B6 in TreeGeneralizedHarmonic shrinks to
+   the adapter. That package's `PLAN.md` and `CODE.md` do not say so yet.
+2. **The solver depends on this package through a provider,** as with
+   ApparentHorizonFinder. No extension here on the solver.
+3. **The scheme is Moxon, Scheel and Teukolsky's regularity-preserving
+   form from the start.** The simpler form of Barkett et al. (2020), whose
+   pure-gauge logarithms limit spectral convergence, is not built first.
+4. **SpECTRE is the reference** (step 3). Fetching its release binaries
+   onto a Linux machine is Erik's step.
+5. **The angular grid is `EquiangularGrid`** with FastSphericalHarmonics,
+   as the solver's horizon code uses.
+6. **The characteristic code is `Float64` on the CPU only.**
+
+**Still (proposed): the worldtube radii.** The open item named a tension
+and no choice: SpECTRE's tutorial advises against less than `100 M`, and
+the solver's design proposes extraction at `50–100 M`. The proposal is the
+solver's four radii, `R = 50, 60, 75, 100 M`, as worldtubes, with `100 M`
+the production one. That leaves the boundary's `L > T + R_ext` where the
+solver's design has it. Step 8 measures the waveform's dependence on the
+radius, and a larger radius is decided from that.
+
+## Literature
+
+- N. T. Bishop, R. Gómez, L. Lehner, J. Winicour, "Cauchy-characteristic
+  extraction in numerical relativity", Phys. Rev. D 54, 6153 (1996).
+- N. T. Bishop, R. Gómez, L. Lehner, M. Maharaj, J. Winicour,
+  "High-powered gravitational news", Phys. Rev. D 56, 6298 (1997).
+- N. T. Bishop, "Linearized solutions of the Einstein equations within a
+  Bondi–Sachs framework, and implications for boundary conditions in
+  numerical simulations", Class. Quantum Grav. 22, 2393 (2005).
+- C. Reisswig, N. T. Bishop, D. Pollney, B. Szilágyi, "Characteristic
+  extraction in numerical relativity: binary black hole merger waveforms
+  at null infinity", Class. Quantum Grav. 27, 075014 (2010).
+- C. J. Handmer, B. Szilágyi, "Spectral characteristic evolution: a new
+  algorithm for gravitational wave propagation", Class. Quantum Grav. 32,
+  025008 (2015).
+- K. Barkett, J. Moxon, M. A. Scheel, B. Szilágyi, "Spectral
+  Cauchy-characteristic extraction of the gravitational wave news
+  function", Phys. Rev. D 102, 024004 (2020),
+  [arXiv:1910.09677](https://arxiv.org/abs/1910.09677).
+- J. Moxon, M. A. Scheel, S. A. Teukolsky, "Improved Cauchy-characteristic
+  evolution system for high-precision numerical relativity waveforms",
+  Phys. Rev. D 102, 044052 (2020),
+  [arXiv:2007.01339](https://arxiv.org/abs/2007.01339).
+- J. Moxon, M. A. Scheel, S. A. Teukolsky, N. Deppe, N. Fischer,
+  F. Hébert, L. E. Kidder, W. Throwe, "SpECTRE Cauchy-characteristic
+  evolution system for rapid, precise waveform extraction", Phys. Rev. D
+  107, 064013 (2023), [arXiv:2110.08635](https://arxiv.org/abs/2110.08635).
+- S. A. Teukolsky, "Linearized quadrupole waves in general relativity and
+  the motion of test particles", Phys. Rev. D 26, 745 (1982).
+- M. Ruiz, M. Alcubierre, D. Núñez, R. Takahashi, "Multipole expansions
+  for energy and momenta carried by gravitational waves", Gen. Relativ.
+  Gravit. 40, 1705 (2008).
+- C. Reisswig, D. Pollney, "Notes on the integration of numerical
+  relativity waveforms", Class. Quantum Grav. 28, 195015 (2011).
+- SpECTRE's CCE tutorial, <https://spectre-code.org/tutorial_cce.html>.
+
+The citations and the list of SpECTRE's analytic test solutions are from
+memory. Step 0 checks each against its source before `CODE.md` cites an
+equation.
