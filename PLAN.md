@@ -8,12 +8,13 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Steps 0 to 4 are done** (2026-12-30), steps 3 and 4 without SpECTRE's own rows: the scaffolding and `CODE.md`
+**Steps 0 to 5 are done** (2026-12-30), steps 3 and 4 without SpECTRE's own rows: the scaffolding and `CODE.md`
 with the conventions and the checked literature; the spheres, the provider,
 the worldtube samples, their modes and the files; `Ψ₄` at finite radius with the ADM integrals and the radiated quantities;
 the writer and the scripts for SpECTRE's CCE, which has not read a file
-of ours yet; and the Bondi–Sachs data on the worldtube with the analytic
-worldtubes. The design lives in
+of ours yet; the Bondi–Sachs data on the worldtube with the analytic
+worldtubes; and the null cone's grid with the hierarchy of hypersurface
+equations. The design lives in
 `CODE.md` from here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
 decided](#what-erik-decided), at the end); every other choice below is
 **(proposed)**.
@@ -386,7 +387,8 @@ data on the worldtube".**)** What it found:
   of Moxon, Scheel and Teukolsky (2020), with the `β` equation's sign from
   `CODE.md`. Step 4 checked only the `β` and `U` equations against its
   reference; the others may have misprints too.
-- **An exponential radial filter.**
+- **An exponential radial filter,** as Barkett et al. (2020), Sec. IV D,
+  and SpECTRE's code have it.
 
 **Accept:**
 
@@ -397,6 +399,32 @@ data on the worldtube".**)** What it found:
   converging in the radial points and in `ℓ_max`.
 - **Schwarzschild** gives `H = 0` to roundoff.
 - **The cost** of one hierarchy solve at `ℓ_max = 16, 20, 24`.
+
+**(Done 2026-12-30:** 3102 assertions at one and at four threads; the suite
+now takes three and a half minutes. The equations, their sources and the
+numbers are `CODE.md`, "The hierarchy".**)** What it found:
+
+- **Every equation is confirmed on exact nonlinear solutions.**
+  `test/helpers/cone_volume.jl` follows the null rays from any closed
+  worldtube to scri⁺ with no field equation. On flat space seen from a wavy
+  moving surface (`|J| = 0.30`), a spinning, boosted, displaced hole and
+  the bouncing hole, `β, Q, U, W, H` agree with it to `2·10⁻⁹` or better at
+  `ℓ_max = 32`, which is the reference's own accuracy.
+- **Every term matters to the test:** each of 74 single-term changes left
+  an error of `5·10⁻⁷` or more, measured once and not in the suite.
+- **Moxon et al. (2020) have four more misprints,** all in the `H`
+  equation and its `W` source, Eqs. (60), (63), (64b), (66c) and (67), beside
+  the `β` sign. `CODE.md`, "Where the papers disagree", has each with the
+  error it causes. SpECTRE's code agrees with what is coded here.
+- **One solve takes `0.1–0.2 s`** at `ℓ_max = 16–24` with 12–20 radial
+  points, 70 % of it in the transforms, which take turns. A run of `5000 M`
+  at a step of `M/4` is about three hours.
+- **Only `H` is filtered,** after its solve. That moves `H` at the worldtube
+  by `2·10⁻¹⁰`, so the evolved `J` there drifts from the worldtube's.
+- **In the worldtube's own gauge the first cone's data leave a small
+  logarithm:** on the spinning hole `H`'s last Legendre coefficient falls
+  only from `3·10⁻⁹` at 12 radial points to `3·10⁻¹⁰` at 32. The partially
+  flat gauge of step 7 is what removes it.
 
 ## Step 6 — Evolution in retarded time
 
