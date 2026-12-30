@@ -258,6 +258,13 @@ minutes, most of it compiling second derivatives. The numbers are `CODE.md`,
 - **`Ψ₄` cannot be formed from a worldtube file,** which has no `∂_r² g`.
   It is computed where the provider is.
 
+**A normal-based tetrad is an option** (Erik, 2026-12-30): `tetrad =
+:normal` on `psi4` and `psi4_modes` takes `e_r` to be the sphere's unit
+normal, the one the worldtube's null generators use; `:coordinate`,
+WeylScal4's, stays the default, bit-identical. SpECTRE's own volume `Ψ₄`
+uses neither: its radial vector is the coordinate one and its transverse
+frame is Cartesian. The numbers are `CODE.md`, "The tetrad and `Ψ₄`".
+
 ## Step 3 — Worldtube files for SpECTRE's CCE
 
 A reference waveform before the characteristic code exists, and afterwards
