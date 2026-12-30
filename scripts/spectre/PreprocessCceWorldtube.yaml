@@ -1,0 +1,23 @@
+# The worldtube of the Teukolsky wave, from this package's metric at SpECTRE's points
+# to Bondi–Sachs modes. `run_spectre_cce.sh` replaces XXXX by the radius.
+#
+# Adapted from SpECTRE's tests/InputFiles/PreprocessCceWorldtube/
+# PreprocessCceWorldtube.yaml (MIT License, Copyright 2017 - 2026 Simulating eXtreme
+# Spacetimes Collaboration), v2026.11.17. "Changed" says what differs from it and why.
+
+# Changed: our file, and the name that CharacteristicExtract.yaml expects.
+InputH5File: TeukolskyCceRXXXX.h5
+OutputH5File: BondiCceRXXXX.h5
+# Changed from MetricModal: `write_spectre` writes values at SpECTRE's points.
+InputDataFormat: MetricNodal
+# Changed from a number: the radius is in the file's name.
+ExtractionRadius: Auto
+# Unchanged. It has to be False for data that are not SpEC's.
+FixSpecNormalization: False
+# Unchanged. It is about modes and has no effect here.
+DescendingM: False
+# Unchanged. `Auto` is 2000 rows at once, more than there are.
+BufferDepth: Auto
+# Unchanged, and without effect for MetricNodal: SpECTRE computes at the file's own
+# LMax, which is why that is larger than the wave needs.
+LMaxFactor: 3
