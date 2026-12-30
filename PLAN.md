@@ -8,13 +8,16 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Steps 0 to 6 are done** (2026-12-30), steps 3 and 4 without SpECTRE's own rows: the scaffolding and `CODE.md`
+**Steps 0 to 7 are done** (2026-12-30), steps 3, 4 and 7 without SpECTRE's own rows,
+and with them milestones W1, W2 and W4: the scaffolding and `CODE.md`
 with the conventions and the checked literature; the spheres, the provider,
 the worldtube samples, their modes and the files; `Ψ₄` at finite radius with the ADM integrals and the radiated quantities;
 the writer and the scripts for SpECTRE's CCE, which has not read a file
 of ours yet; the Bondi–Sachs data on the worldtube with the analytic
 worldtubes; the null cone's grid with the hierarchy of hypersurface
-equations; and the evolution from cone to cone. The design lives in
+equations; the evolution from cone to cone; and the partially flat gauge
+with the waveform at scri⁺. Step 8, in TreeGeneralizedHarmonic, is next and
+is not started. The design lives in
 `CODE.md` from here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
 decided](#what-erik-decided), at the end); every other choice below is
 **(proposed)**.
@@ -119,7 +122,7 @@ solver's and runs where the solver runs.
   strain.
 - **W4 — CCE on analytic worldtubes.** Steps 4 to 7. *Accept:* the
   linearised Bondi–Sachs solution's news converges spectrally; the pure
-  gauge solutions give zero news at truncation.
+  gauge solutions give zero news at truncation. *(Done 2026-12-30.)*
 - **W5 — CCE on an evolved wave.** Step 8. *Accept:* the Teukolsky wave
   evolved on the ball gives its analytic strain at scri⁺, at the solver's
   order, from two worldtube radii.
@@ -490,8 +493,10 @@ are `CODE.md`, "The evolution".**)** What it found:
 **Changes:**
 
 - **The partially flat gauge:** angular coordinates evolved so that the
-  asymptotic `U` vanishes, applied to the worldtube data before the
-  hierarchy, with the spin-weighted interpolation on the sphere it needs.
+  asymptotic `U` vanishes, applied to the worldtube data, with the
+  spin-weighted interpolation on the sphere it needs. `R, β, Q, U` are
+  transformed before the hierarchy; `∂_u R, W, H` only once `U` is solved,
+  between its two stages.
 - **The inertial retarded time** at scri⁺, and interpolation of the
   outputs to uniform inertial time.
 - **The outputs:** the modes of the strain, the news and `Ψ₄ … Ψ₀`, in
@@ -510,6 +515,43 @@ are `CODE.md`, "The evolution".**)** What it found:
 - **The Bianchi violations** converge.
 - **SpECTRE's output** on step 3's files agrees, to the two codes'
   truncation, once its rows exist.
+
+**(Done 2026-12-30, SpECTRE's row blocked:** 3572 assertions at one and at
+four threads; the suite takes six minutes. The formulas, their sources and
+the numbers are `CODE.md`, "The waveform at scri⁺".**)** What it found:
+
+- **The user's path works end to end.** `scripts/extract_waveform.jl` on
+  the Teukolsky wave's worldtube files gives the analytic strain's
+  `(2, 0)` mode to `3·10⁻⁶` of its peak from `R = 50 M` and `1·10⁻⁶` from
+  `100 M`, every other mode below `2·10⁻⁶`, in half a minute a radius.
+  The reviewer ran this, apart from the agent's own tests.
+- **The linearised solution's news** is the analytic one to `0.06 a²`,
+  fourth order in the step and spectral in the radial points and `ℓ_max`.
+- **Pure gauge gives zero news:** `2.6·10⁻⁷` on flat space seen from a
+  wavy moving surface at `ℓ_max = 24`, `3·10⁻⁹` on the bouncing and
+  `2·10⁻⁹` on the orbiting hole at a step of `M/8`, below `10⁻¹³` on the
+  gauge wave; over `1000 M` it stays below `2·10⁻⁶`.
+- **The gauge transformation agrees with null cones followed on a
+  re-parametrised, moving surface** to `5·10⁻⁹` at `ℓ_max = 24`.
+- **Each Weyl scalar is checked against the Riemann tensor,** linearly in
+  the curvature; the nonlinear terms rest on the Bianchi identities of a
+  strong pulse, which converge. **`Ψ₀` is the weakest output:** `0.16` of
+  46 on a moving hole. No exact nonlinear radiating solution was used;
+  Robinson–Trautman would be one.
+- **`Ψ₄` at scri⁺ and step 2's at finite radius** differ by `3.0`, `1.5`
+  and `0.75 %` at `R = 20, 40, 80`: the `1/R` of finite radius.
+- **The first cone's cubic ansatz** leaves a transient in the news that
+  falls by `e` in `1.2 R`, and a constant in the strain.
+- **Seven more misprints** in Moxon et al. (2020) and (2023), in the
+  gauge transformation and in `Ψ₀` and `Ψ₁`; SpECTRE's code has none of
+  them. `CODE.md`, "Where the papers disagree".
+- **Three tables of `scripts/check_scri.jl`** (boundary, linearised,
+  Teukolsky, step limit) were made before the last fix to the angular
+  map's equation and not made again.
+- **The output is in the Bondi frame of the first cone;** a
+  supertranslation, a boost and a rotation remain free, for step 9.
+- **A step is `70–90 ms`** at `ℓ_max = 20` with 12 radial points: about
+  half an hour for `5000 M` at `M/4`.
 
 ## Step 8 — With the solver
 
