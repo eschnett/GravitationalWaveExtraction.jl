@@ -23,6 +23,20 @@ function evaluate(grid, flm::AbstractVector, s::Integer)
     end
 end
 
+# The matrix that takes the modes of a field of spin `s` to its values at the points
+# `(θ[p], φ[p])`: `A[p, l² + l + m + 1] = ₛYₗₘ(θ_p, φ_p)`, zero for `l < |s|`. It is
+# for points off the package's grid; on it `evaluate` is faster.
+function mode_matrix(s::Integer, lmax::Integer, θ::AbstractVector, φ::AbstractVector)
+    length(θ) == length(φ) || throw(ArgumentError(
+        "every point has a θ and a φ, got $(length(θ)) of the one and " *
+        "$(length(φ)) of the other"))
+    A = zeros(ComplexF64, length(θ), (lmax + 1)^2)
+    for l in abs(s):lmax, m in (-l):l, p in eachindex(θ, φ)
+        A[p, l^2 + l + m + 1] = sYlm(s, l, m, θ[p], φ[p])
+    end
+    return A
+end
+
 const METRIC_COMPONENTS = [("tt", 1, 1), ("tx", 1, 2), ("ty", 1, 3), ("tz", 1, 4),
                            ("xx", 2, 2), ("xy", 2, 3), ("xz", 2, 4), ("yy", 3, 3),
                            ("yz", 3, 4), ("zz", 4, 4)]

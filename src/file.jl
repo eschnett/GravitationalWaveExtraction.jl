@@ -184,26 +184,37 @@ every dataset has: a run that died while it wrote one leaves a last row that
 only some have, which is left out with a warning.
 """
 function read_worldtube(path::AbstractString; rows=Colon())
+    return open_series(path) do sphere, n, read_rows
+        range = rows === Colon() ? (1:n) : UnitRange{Int}(rows)
+        checkbounds(Bool, 1:n, range) || throw(ArgumentError(
+            "$path has $n rows, and rows $range were asked for"))
+        return read_rows(range)
+    end
+end
+
+# `f(sphere, n, read_rows)` with the worldtube file open: `n` complete rows, of
+# which `read_rows(range)` reads some into a `WorldtubeSeries`.
+function open_series(f, path::AbstractString)
     isfile(path) || throw(ArgumentError("there is no worldtube file $path"))
     return h5open(path, "r") do h5
         sphere = read_sphere(h5, path)
         datasets = [h5[String(q)] for q in WORLDTUBE_QUANTITIES]
         n, nmax = extrema(d -> size(d, 2), datasets)
         n == nmax || @warn "the last rows of $path are incomplete and left out" n nmax
-        range = rows === Colon() ? (1:n) : UnitRange{Int}(rows)
-        checkbounds(Bool, 1:n, range) || throw(ArgumentError(
-            "$path has $n rows, and rows $range were asked for"))
-        t = Vector{Float64}(undef, length(range))
-        modes = Array{ComplexF64}(undef, (lmax(sphere) + 1)^2, length(datasets),
-                                  length(range))
-        for (q, d) in enumerate(datasets)
-            block = d[:, range]
-            q == 1 && (t .= view(block, 1, :))
-            t == view(block, 1, :) || throw(ArgumentError(
-                "the datasets $(WORLDTUBE_QUANTITIES[1]) and " *
-                "$(WORLDTUBE_QUANTITIES[q]) of $path have different times"))
-            modes[:, q, :] = reinterpret(ComplexF64, block[2:end, :])
-        end
-        return WorldtubeSeries(sphere, t, modes)
+        return f(sphere, n, range -> read_rows(path, sphere, datasets, range))
     end
+end
+
+function read_rows(path, sphere, datasets, range)
+    t = Vector{Float64}(undef, length(range))
+    modes = Array{ComplexF64}(undef, (lmax(sphere) + 1)^2, length(datasets), length(range))
+    for (q, d) in enumerate(datasets)
+        block = d[:, range]
+        q == 1 && (t .= view(block, 1, :))
+        t == view(block, 1, :) || throw(ArgumentError(
+            "the datasets $(WORLDTUBE_QUANTITIES[1]) and " *
+            "$(WORLDTUBE_QUANTITIES[q]) of $path have different times"))
+        modes[:, q, :] = reinterpret(ComplexF64, block[2:end, :])
+    end
+    return WorldtubeSeries(sphere, t, modes)
 end
