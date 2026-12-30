@@ -7,6 +7,7 @@
 - [Step 1 — Spheres and worldtube data](#step-1--spheres-and-worldtube-data)
 - [Step 2 — Finite-radius `Ψ₄`](#step-2--finite-radius-ψ₄)
 - [Step 3 — Worldtube files for SpECTRE's CCE](#step-3--worldtube-files-for-spectres-cce)
+- [Step 4 — Bondi–Sachs data on the worldtube](#step-4--bondisachs-data-on-the-worldtube)
 
 ## Origin
 
@@ -156,3 +157,41 @@ error are open. The scripts for both are there and were run on stand-ins.
 - The run's wave, amplitude `10⁻³` and width 4, its times, and `R = 50` and `100`.
 - The comparison leaves out the first `8` of retarded time and prints the error with and
   without a constant offset.
+
+## Step 4 — Bondi–Sachs data on the worldtube
+
+**2026-12-30.** The transformation of the metric on a sphere to the Bondi–Sachs variables,
+from the modes in a worldtube file or from a provider; the linearised Bondi–Sachs solution,
+the bouncing and the rotating hole and the gauge wave as test metrics; and a script that
+compares with SpECTRE's `BondiCceRXXXX.h5`. The formulas and the numbers are in `CODE.md`,
+"The Bondi–Sachs data on the worldtube" and "The analytic worldtubes".
+
+**It was checked against a reference that shares no formula with it:** the null rays followed
+off the worldtube and everything differenced in `BigFloat`, without the field equations.
+
+**What it found:**
+
+- **Moxon et al. (2020) have the wrong sign in the β equation,** Eqs. (52), (53) and (72b), and in
+  Eq. (21); Barkett et al. (2020) and SpECTRE's code have the right one. Step 5 has to take it
+  from `CODE.md`. Several boundary formulas of their Sec. II B are misprinted besides.
+- **The linearised solution's `W₃` is misprinted** in Barkett et al. (2020), Eq. (140), in three
+  coefficients, and SpECTRE's `LinearizedBondiSachs` has two of them. It was derived again from
+  the linearised W equation and checked by the Ricci tensor. SpECTRE has not been told.
+- **The sign of a term in the linearised news,** Barkett et al. (2020), Eq. (138), is wrong too,
+  and their news is half of this package's.
+- **`J` and `H` of the linearised metric are off at third order in the amplitude,** not second as
+  `PLAN.md` asks of `J`. The second-order term vanishes identically.
+- **The linearised metric in exact Bondi–Sachs form returns its variables to rounding,** so the
+  order in the amplitude is tested on the metric that is itself linear in it.
+- **On and inside a horizon the affine data look regular,** `∂_λ R > 0`, although the rays do not
+  leave the worldtube outwards. `N = α − β_i s^i` tells, and is checked.
+
+**Proposed by step 4:**
+
+- The result is one struct of values on the sphere, `BondiWorldtube`, with radial derivatives
+  `∂_r` and not `∂_y`; its modes are made on request.
+- The lapse and the shift in a worldtube file are not used.
+- The result is on the modes' own `ℓ_max` unless a larger `lmax` is asked for.
+- The analytic worldtubes stay in `test/helpers/`.
+- The rotating hole and the gauge wave are built on the Kerr-Schild hole, not on the paper's
+  Eddington–Finkelstein coordinates, and the gauge wave's default mass is zero.
