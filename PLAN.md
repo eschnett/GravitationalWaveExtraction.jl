@@ -8,10 +8,11 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Steps 0, 1 and 2 are done** (2026-12-30): the scaffolding and `CODE.md`
+**Steps 0 to 3 are done** (2026-12-30), step 3 without SpECTRE's own rows: the scaffolding and `CODE.md`
 with the conventions and the checked literature; the spheres, the provider,
-the worldtube samples, their modes and the files; and `Ψ₄` at finite radius
-with the ADM integrals and the radiated quantities. The design lives in
+the worldtube samples, their modes and the files; `Ψ₄` at finite radius with the ADM integrals and the radiated quantities;
+and the writer and the scripts for SpECTRE's CCE, which has not read a file
+of ours yet. The design lives in
 `CODE.md` from here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
 decided](#what-erik-decided), at the end); every other choice below is
 **(proposed)**.
@@ -269,8 +270,10 @@ an independent check of it.
   - The datasets are `gxx.dat … gzz.dat`, `Drgxx.dat …`, `Dtgxx.dat …`,
     `Shiftx.dat …`, `DrShiftx.dat …`, `DtShiftx.dat …`, `Lapse.dat`,
     `DrLapse.dat`, `DtLapse.dat`.
-  - Each row is the time and then `(ℓ_max + 1)(2ℓ_max + 1)` values, `θ`
-    varying fastest, with a `Legend` attribute.
+  - Each row is the time and then `(ℓ_max + 1)(2ℓ_max + 1)` values, **`φ`
+    varying fastest**, with a `Legend` attribute of ASCII strings of
+    variable length. SpECTRE's tutorial says `θ` varies fastest; its
+    source has `φ`.
   - The file name ends in `CceRXXXX.h5`, the radius zero-padded.
 - **The run** through SpECTRE's `PreprocessCceWorldtube` and
   `CharacteristicExtract`, as a script and a batch job.
@@ -287,6 +290,29 @@ ordering first, with SpECTRE's `WriteCceWorldtubeCoordsToFile`.
   transient, at two radii. The number is recorded.
 - **Blocked without SpECTRE's binaries:** then the writer and the scripts
   are the step, and the rows wait for a machine that has them.
+
+**(Done 2026-12-30, the two rows above blocked:** 2063 assertions at one and
+at four threads. The format is from SpECTRE's source at `c05896b`, not the
+tutorial; `CODE.md`, "SpECTRE's CCE as a reference".**)**
+
+- **The writer's values** at SpECTRE's points are the analytic ones to
+  `5·10⁻¹⁵` at `ℓ_max = 24`, on a boosted, spinning, displaced hole.
+- **The `θ` nodes** agree with the table in SpECTRE's own tests to
+  `9·10⁻¹⁶`. The order of the points rests on reading the source.
+- **SpECTRE does not dealias nodal input,** so the file's `ℓ_max` is the
+  writer's to choose, from 4 to 32.
+- **To unblock,** on a Linux machine with SpECTRE's release `v2026.11.17`
+  unpacked:
+  1. `scripts/write_teukolsky_worldtube.jl DATA`, which makes `140 MB`;
+  2. `scripts/spectre/run_spectre_cce.sh` with `SPECTRE` and `DATA` set;
+  3. `scripts/check_spectre_points.jl`, before any strain is trusted;
+  4. `scripts/compare_strain.jl`, whose "largest error of the (2, 0) mode
+     over the peak" is the number to record.
+
+  `CLAUDE.md` has the commands in full.
+- **The run leaves `BondiCceRXXXX.h5` behind,** with SpECTRE's Bondi–Sachs
+  data on the worldtube. Step 4 can be compared with it quantity by
+  quantity, before any evolution.
 
 ## Step 4 — Bondi–Sachs data on the worldtube
 
