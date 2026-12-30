@@ -6,6 +6,7 @@
 - [Step 0 — Scaffolding and conventions](#step-0--scaffolding-and-conventions)
 - [Step 1 — Spheres and worldtube data](#step-1--spheres-and-worldtube-data)
 - [Step 2 — Finite-radius `Ψ₄`](#step-2--finite-radius-ψ₄)
+- [Step 3 — Worldtube files for SpECTRE's CCE](#step-3--worldtube-files-for-spectres-cce)
 
 ## Origin
 
@@ -119,3 +120,39 @@ out to be this one at leading order.
 - The radiated quantities are integrated by the trapezoidal rule, and
   `RadiatedIntegrals` is a mutable struct advanced by `push!`.
 - Nothing of this layer is written to a file yet.
+
+## Step 3 — Worldtube files for SpECTRE's CCE
+
+**2026-12-30.** The writer of SpECTRE's "metric nodal" worldtube files, the evaluation of
+modes at arbitrary points, and the scripts that take the Teukolsky wave through SpECTRE and
+compare the strain. The format and the numbers are in `CODE.md`, "SpECTRE's CCE as a
+reference".
+
+**SpECTRE itself was not run.** Its executables are for Linux and fetching them is Erik's
+step, so the comparison of the points with `WriteCceWorldtubeCoordsToFile` and the strain's
+error are open. The scripts for both are there and were run on stand-ins.
+
+**What it found,** by reading SpECTRE's source at `c05896b`:
+
+- **`φ` varies fastest in a row, not `θ`.** `PLAN.md` has `θ`, from SpECTRE's tutorial. The
+  collocation, the reader and the program that writes the points all have `φ`; the source was
+  followed.
+- **The rest of the tutorial's description holds:** the datasets, the points, the number of
+  columns, the ASCII legend, the file's name.
+- **A nodal file is not dealiased,** whatever `LMaxFactor` says, so the file's `ℓ_max` can be
+  chosen larger than the sphere's.
+- **`PreprocessCceWorldtube` reads its `LMaxFactor` from `BufferDepth`,** a slip in SpECTRE that
+  does not touch nodal files. It has not been reported to SpECTRE.
+- **SpECTRE corrects a coefficient of Moxon et al. (2020), Eq. (94b),** for step 7.
+
+**Proposed by step 3:**
+
+- The file's `lmax` is the sphere's unless given, from 4 to 32.
+- No restart for these files; they are made again from the package's own.
+- A file name from which SpECTRE would read another radius is refused.
+- The legend names the columns in their true order, unlike the tutorial's example.
+- The Teukolsky helper stays in `test/helpers`, and the scripts load it from there and use the
+  tests' project.
+- The run's wave, amplitude `10⁻³` and width 4, its times, and `R = 50` and `100`.
+- The comparison leaves out the first `8` of retarded time and prints the error with and
+  without a constant offset.

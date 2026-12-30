@@ -1,9 +1,10 @@
 # TreeWaveExtract — Design
 
-**Status.** Steps 0 to 2 of `PLAN.md`: the conventions, [the worldtube
+**Status.** Steps 0 to 3 of `PLAN.md`: the conventions, [the worldtube
 data](#the-worldtube-data) and [`Ψ₄` at finite radius](#ψ₄-at-finite-radius),
-the first two of the three layers under [The design](#the-design). The third is
-planned, not built; `PLAN.md` says which step builds what, and `HISTORY.md` who
+the first two of the three layers under [The design](#the-design), and [the worldtube
+files for SpECTRE](#spectres-cce-as-a-reference), on which SpECTRE itself has not run.
+The third layer is planned, not built; `PLAN.md` says which step builds what, and `HISTORY.md` who
 decided it and when.
 
 **Contents**
@@ -32,6 +33,11 @@ decided it and when.
   - [The modes of `R Ψ₄`](#the-modes-of-r-ψ₄)
   - [The ADM integrals](#the-adm-integrals)
   - [The radiated energy and momenta](#the-radiated-energy-and-momenta)
+- [SpECTRE's CCE as a reference](#spectres-cce-as-a-reference)
+  - [SpECTRE's worldtube file](#spectres-worldtube-file)
+  - [The writer](#the-writer)
+  - [The reference run](#the-reference-run)
+  - [How SpECTRE forms the Bondi–Sachs data](#how-spectre-forms-the-bondisachs-data)
 - [Where the papers disagree](#where-the-papers-disagree)
 - [SpECTRE's analytic test solutions](#spectres-analytic-test-solutions)
 - [Tests](#tests)
@@ -688,6 +694,222 @@ them back: a run continued from them is the uninterrupted one to the bit.
 A `push!` takes 2 µs. Nothing here is written to a file; that waits for the
 solver's step.
 
+## SpECTRE's CCE as a reference
+
+SpECTRE's standalone `CharacteristicExtract` can take this package's worldtubes and
+return a waveform, before the package's own characteristic code exists and as a check
+of it afterwards. It has not run on them yet ([below](#the-reference-run)).
+
+Everything here about SpECTRE is from its source, `sxs-collaboration/spectre` at
+`c05896b` (`develop`, 2026-12-18), read on 2026-12-30. The files that decide are the
+same in release v2026.11.17, except `Dat.cpp`, `Cce.cpp` and `File.cpp` in `IO/H5`, whose
+differences do not touch what is below: the release also knows an optional `header.hdr`. Paths are relative to `src/` unless they begin with
+another directory; `Cce/` is `Evolution/Systems/Cce/`.
+
+### SpECTRE's worldtube file
+
+`PreprocessCceWorldtube` turns metric data into the Bondi–Sachs modes that
+`CharacteristicExtract` reads. Of its inputs the package writes **`MetricNodal`**, real
+values at points, which needs no agreement about harmonics
+(`Cce/WorldtubeBufferUpdater.cpp`, `MetricWorldtubeH5BufferUpdater<DataVector>`).
+
+- **30 datasets** at the root of the file, `update_radial_formulation`:
+
+  | datasets | quantity | ours |
+  |---|---|---|
+  | `gxx.dat, gxy.dat, gxz.dat, gyy.dat, gyz.dat, gzz.dat` | `g_ij = γ_ij` | `g_xx …` |
+  | `Shiftx.dat, Shifty.dat, Shiftz.dat` | `β^i`, **index up** | `shift_x …` |
+  | `Lapse.dat` | `α` | `lapse` |
+  | `Dr` in front of each | the derivative along the radius | `dr_…` |
+  | `Dt` in front of each | the derivative in time | `dt_…` |
+
+- **The shift's index** is up by the type, `tnsr::I`, and by its use in
+  `gr::spacetime_metric`.
+- **`Dr` is `n^i ∂_i` at fixed Cartesian `t`,** `n` the coordinate unit vector from the
+  centre: `cartesian_to_spherical_coordinates_and_jacobians` in `Cce/BoundaryData.cpp`
+  has `∂_i = n_i Dr + …`. The angular parts of `∂_i` SpECTRE takes itself, with its `ð`
+  and `1/R`, so `R` has to be the coordinate radius.
+- **`Dt` is `∂_t` at fixed Cartesian coordinates.** Both are this package's `∂_r` and
+  `∂_t`, and nothing is converted.
+- **The points:** `θ_i = acos(−x_i)`, `x_i` the `ℓ_max + 1` Gauss–Legendre nodes ascending,
+  so from the north pole on, and `φ_j = 2π j/(2ℓ_max + 1)`, `j = 0 … 2ℓ_max`
+  (`sharp_make_gauss_geom_info` in `external/libsharp/libsharp/sharp_geomhelpers.c`,
+  called with `φ_0 = 0` in
+  `NumericalAlgorithms/SpinWeightedSphericalHarmonics/SwshCollocation.cpp`). The sphere's
+  centre does not enter.
+- **A row** is `t`, then `(ℓ_max + 1)(2ℓ_max + 1)` values, **`φ` varying fastest**: point
+  `(θ_i, φ_j)` is at the 0-based column `1 + i (2ℓ_max + 1) + j`.
+- **`ℓ_max` is taken from the number of columns** of `Lapse.dat`,
+  `(√(9 + 8 (N − 1)) − 3)/4` with `N` columns besides the time
+  (`set_time_buffer_and_lmax`). It is exact for every admitted `ℓ_max`.
+- **The times** have to increase strictly.
+- **The attribute `Legend`** of every dataset is a one-dimensional array of strings, one
+  for each column, of variable length, null-terminated and **ASCII**. UTF-8, HDF5.jl's
+  default, is an error (`IO/H5/Helpers.cpp`, `read_rank1_attribute<std::string>`). Its
+  length is taken for the number of columns (`IO/H5/Dat.cpp`); the strings are not read.
+- **No version marker is needed.** `Dat.cpp` reads an attribute `version.ver` if there is
+  one, and `/VersionHist` matters only to `FixSpecNormalization`, for old SpEC data. The
+  writer makes neither.
+- **The file's name** has to have `.h5` at the end and nowhere else (`IO/H5/File.cpp`).
+  The radius is the number between the last `R` and the last `.` of the name, by
+  `std::stod` (`Cce/ExtractionRadius.cpp`), unless the input file gives it. So `…R0100.h5`
+  is 100, and `…R0062.5.h5` is 62.5.
+- **`ℓ_max` from 4 to 32** is what the tutorial's routine for the points supports. The code
+  itself goes to 200 (`SwshSettings.hpp`).
+
+**The tutorial has the order of a row the other way round,** `θ` fastest, with legends
+`Phi_0_Theta_0, Phi_0_Theta_1, …`. The source is followed, for three reasons that agree:
+
+- `CollocationMetadata::theta` and `phi` in `SwshCollocation.cpp` take the index of `θ` from
+  `offset / (2ℓ_max + 1)` and that of `φ` from the remainder;
+- `update_buffer` copies a row's columns as they are, and nothing up to
+  `create_bondi_boundary_data` transposes them;
+- `WriteCceWorldtubeCoordsToFile` transposes SPHEREPACK's order, which has `θ` fastest, for
+  `AngularOrdering::Cce`, "points on a sphere ordered by Libsharp"
+  (`NumericalAlgorithms/Strahlkorper/IO/StrahlkorperCoordsToTextFile.cpp`).
+
+A file in the wrong order is read without an error. `scripts/check_spectre_points.jl`
+settles it against SpECTRE's executable.
+
+**SpECTRE does not dealias a nodal file.** `metric_nodal_to_bondi_modal` in
+`Executables/PreprocessCceWorldtube/PreprocessCceWorldtube.cpp` works at the file's own
+`ℓ_max`; the option `LMaxFactor` is for modes only. A file with a larger `ℓ_max` than the
+fields need is the remedy. (That option is also read from `BufferDepth`: the tag
+`ReduceCceTags::LMaxFactor` names the wrong option. It matters to `MetricModal` only.)
+
+### The writer
+
+    open_spectre(path, sphere; lmax)       a new file; `push!(file, modes)`, `close(file)`
+    write_spectre(path, series; lmax)      a whole `WorldtubeSeries`
+    write_spectre(path, worldtube; lmax)   a worldtube file of this package, in pieces
+    spectre_points(sphere; lmax)           the points, in the order of a row
+    spectre_filename(prefix, radius)       `<prefix>CceRXXXX.h5`
+
+The values are the sums over the package's modes, `f = Re Σ f_lm Yₗₘ`, at SpECTRE's points,
+by `mode_matrix(s, lmax, θ, φ)`, a precomputed matrix of `sYlm`. The quantities are real; the
+imaginary part of the sum is rounding and dropped. The nodes are found by Newton's iteration,
+without a new dependency.
+
+- **`lmax` is the sphere's by default** and may be any from 4 to 32 **(proposed)**. A
+  smaller one than the sphere's is allowed and aliases in SpECTRE.
+- **There is no restart** **(proposed)**. The package's own file is the record, and the one
+  for SpECTRE is made again from it.
+- **A name from which SpECTRE would read another radius** than the sphere's is refused
+  **(proposed)**. A name without a radius is allowed; SpECTRE then needs `ExtractionRadius`.
+- **The legend** names the columns `Phi_j_Theta_i` in their true order **(proposed)**.
+
+Measured (`spectre_tests`):
+
+- The nodes in `θ` are those of SpECTRE's table (`tests/Unit/NumericalAlgorithms/
+  SphericalHarmonics/Test_Spherepack.cpp`) to `8.9·10⁻¹⁶` for all `ℓ_max = 4 … 32`; the suite
+  has the first two. The weights integrate every monomial they have to, to `10⁻¹⁴`.
+- `mode_matrix` agrees with `evaluate` on the package's grid at `ℓ_max = 12` to `4.3·10⁻¹⁵` of
+  the field, for `s = −2 … 2`.
+- Minkowski comes out to `10⁻¹⁴`.
+- All 30 datasets against the analytic provider at SpECTRE's points, for a hole of spin `0.5`,
+  boosted, on a sphere of `20 M` whose centre is `1.1 M` off, the file at `ℓ_max = 10`:
+
+  | sphere's `ℓ_max` | 4 | 8 | 12 | 16 | 20 | 24 |
+  |---|---|---|---|---|---|---|
+  | largest error | 7.7e-4 | 2.9e-6 | 7.6e-9 | 2.3e-11 | 8.3e-14 | 5.1e-15 |
+
+- The cost of a `push!`, and a row in the file (an M-series laptop):
+
+  | sphere's `ℓ_max` | 8 | 16 | 20 | 24 | 20 |
+  |---|---|---|---|---|---|
+  | file's `ℓ_max` | 8 | 16 | 20 | 24 | 32 |
+  | `push!` | 0.8 ms | 0.9 ms | 1.4 ms | 1.5 ms | 2.4 ms |
+  | a row | 37 kB | 135 kB | 207 kB | 294 kB | 515 kB |
+
+### The reference run
+
+`scripts/` takes the Teukolsky wave through SpECTRE. **SpECTRE's part has not been run:** its
+executables are for Linux, and fetching them is Erik's step (`PLAN.md`, "What Erik
+decided").
+
+1. `write_teukolsky_worldtube.jl DIR` writes the worldtubes at `R = 50` and `100`, in this
+   package's format and in SpECTRE's.
+2. `spectre/run_spectre_cce.sh`, a SLURM job or a plain script, runs for each radius
+   `WriteCceWorldtubeCoordsToFile`, `PreprocessCceWorldtube` and `CharacteristicExtract`, with
+   the two YAML files next to it. These are SpECTRE's examples, and a comment has the reason
+   for each value changed.
+3. `check_spectre_points.jl` compares the points with SpECTRE's, in order.
+4. `compare_strain.jl` prints the largest error of the strain's `(2, 0)` mode over its peak,
+   for each radius: the number `PLAN.md` asks for.
+
+**The wave** has amplitude `10⁻³` and width `λ = 4` **(proposed)**. It solves the equations to
+first order only, and its fields at the worldtube are about `aλ/R`, `4·10⁻⁵` to `8·10⁻⁵`, so
+that the second order is about that small a part of the first (an estimate). SpECTRE's
+largest step in the example, `0.1`, is a fortieth of the width. The Cartesian components have
+`ℓ ≤ 4`, so the sphere's `ℓ_max = 8` is exact, and the file has `ℓ_max = 12` for the products
+SpECTRE forms.
+
+**The times** are `R − 32 … R + 32` in steps of `1/8`, 513 rows: eight widths before and after
+the pulse passes. The worldtube is flat on the first cone, so that this run should have no
+transient from the data there; the comparison leaves out the first `8` all the same. The
+files are 29 MB and 41 MB a radius, written in 15 s, start included.
+
+**The analytic strain** is, to first order,
+
+    r (h₊ − i h×) → ¾ sin²θ F⁗(u),     h₂₀(u) = ¾ √(32π/15) F⁗(u),     u = t − r,
+
+with the helper's `F(x) = (aλ⁵/24)(x/λ) e^{−x²/λ²}`; its peak is `5.29·10⁻³`. **The helper's
+wave is regular at the origin:** it is the outgoing wave of `F` and the ingoing one of `−F`. The
+ingoing half has passed the worldtubes at `t = −R`, long before the first row, so only the
+outgoing one is in the data. SpECTRE's own `TeukolskyWave` is outgoing only and has
+`F(u) = a e^{−u²/k²}`, another profile: its analytic output is not this wave's.
+
+**What the comparison assumes of SpECTRE's output:**
+
+| assumption | status |
+|---|---|
+| the dataset is `/SpectreRXXXX.cce/Strain`, `XXXX` the rounded radius (`Cce/Actions/ScriObserveInterpolated.hpp`) | verified from source |
+| the columns are `time`, then `Real Y_l,m`, `Imag Y_l,m`, `m` fastest from `−l` (`IO/H5/Cce.cpp`); they are found by these names | verified from source |
+| the strain is `conj(J⁽¹⁾) + ð̄ð̄u⁽⁰⁾`, of spin `−2`, `J⁽¹⁾` the `1/r` coefficient (`Cce/ScriPlusValues.cpp`), so `h₊ − i h×` times `r` as here | verified from source |
+| no further factor: SpECTRE's `TeukolskyWave` has the news `¾ sin²θ F⁗′(t − R)` (`Cce/AnalyticSolutions/TeukolskyWave.cpp`), the derivative of the strain above | verified from source |
+| the harmonics are this package's | checked in step 0 against the paper's definition, not against the code |
+| `time` is the inertial retarded time, which starts at the worldtube's `t` on the first cone and there everywhere (`Cce/Actions/InitializeFirstHypersurface.hpp`), so `u = time − R` | verified from source |
+| later the inertial time runs as `∫e^{2β}`, and differs from `t` by first order in `a` only, which changes the strain at second order | unverified, an estimate |
+| a constant supertranslation is at most a constant in the strain; the comparison prints the error with and without a constant | unverified |
+
+**How far the scripts were run.** The first in full. The shell script with stubs in the place of
+SpECTRE's three programs, which only check that their inputs are there: its checks, the
+directories, the substituted YAML files and the order of the calls work. The two YAML files
+parse as YAML; SpECTRE has not parsed them. The last two scripts on files made here in SpECTRE's
+layout, which the test suite does too: a strain that is wrong by a known factor gives that
+number, and points with `θ` first are found out.
+
+### How SpECTRE forms the Bondi–Sachs data
+
+For step 4, which does the same here. `create_bondi_boundary_data` in `Cce/BoundaryData.cpp`,
+the overload for nodal `DataVector`s, calls in this order; `Cce/BoundaryData.hpp` documents each
+with the equation of Barkett et al. (2020), and the third column is that documentation's:
+
+| function | gives | Barkett et al. (2020) |
+|---|---|---|
+| `trigonometric_functions_on_swsh_collocation`, `cartesian_to_spherical_coordinates_and_jacobians` | the Jacobians, with factors of `sin θ` taken out | |
+| `deriv_cartesian_metric_lapse_shift_from_nodes` | `∂_i` of `γ`, `β`, `α` from `Dr` and `ð` | |
+| `gh::phi`, `gr::time_derivative_of_spacetime_metric`, `gr::spacetime_metric` | `∂_i g_ab`, `∂_t g_ab`, `g_ab` | |
+| `worldtube_normal_and_derivatives` | `s^i`, `∂_t s^i` | (20), (23) |
+| `null_vector_l_and_derivatives` | `l^μ`, `∂_u l^μ` | (22), (25) |
+| `null_metric_and_derivative` | `g` and `∂_u g` in `(u, λ, x^A)` | (31) |
+| `dlambda_null_metric_and_inverse` | `∂_λ` of `g` and its inverse | (31), (32) |
+| `bondi_r`, `d_bondi_r` | the Bondi radius and its derivatives | (35) |
+| `dyads` | `q_A, q^A`, the dyad of this package | |
+| `beta_worldtube_data` | `β` | (51) |
+| `bondi_u_worldtube_data` | `U` | (54) |
+| `bondi_w_worldtube_data` | `W` | (55) |
+| `bondi_j_worldtube_data`, `dr_bondi_j` | `J`, `∂_r J` | (45), (47) |
+| `d2lambda_bondi_r` | `∂_λ² r`, by an Einstein equation | (52), (53) |
+| `bondi_q_worldtube_data` | `Q`, `∂_r U` | (56), (57) |
+| `bondi_h_worldtube_data` | `H = ∂_u J` at fixed `y`, as here | (48) |
+| `du_j_worldtube_data` | `∂_u J` at fixed `r` | (50) |
+
+`BondiCceRXXXX.h5`, which `PreprocessCceWorldtube` writes, has the result as modes: `Beta, DrJ,
+DuR, H, J, Q, R, U, W`, each with `.dat`. For a field of spin 0 it has `m ≥ 0` only and no
+imaginary part of `m = 0` (`Cce/WorldtubeModeRecorder.cpp`). Step 4 can be compared with it
+quantity by quantity, before any evolution.
+
 ## Where the papers disagree
 
 What is followed where a source is inconsistent with itself or another. A
@@ -705,6 +927,10 @@ step that transcribes a formula adds its findings here.
 - **The W equation.** Their Eq. (60) has `½ e^{2β} (Λ_W + Λ_W)`, where the
   right-hand side has to be real and Eq. (62) has `Λ_W + Λ̄_W`. The second is
   the likely one (unverified until step 5 derives it).
+- **`Ψ₀` at scri⁺.** Moxon et al. (2020), Eq. (94b), and the arXiv version of Moxon et al.
+  (2023), Eq. (B2g), have `3/4` as the coefficient of `(ðu′)² Ψ₂` in `Ψ₀′`. SpECTRE has `3/2`
+  and says that the papers are wrong, by the BMS transformations of Boyle (2016), Eqs. (17a–e)
+  (`Actions/ScriObserveInterpolated.hpp`; not derived here).
 - **The published version was corrected** on 2021-08-04: Eqs. (33b), (33d),
   (34b), (51), (78), the inline equation after (78), (79) and (91a), by the
   journal's notice. arXiv v2 is dated 2021-08-20, after it. Use v2 or the
@@ -752,6 +978,8 @@ and not for each type of metric.
   its sign, its modes and the energy it carries.
 - **`adm_tests`:** the integrals on Kerr-Schild holes.
 - **`radiation_tests`:** the mode sums and the running integrals.
+- **`spectre_tests`:** SpECTRE's points, the evaluation at them, the format, the values, and
+  the scripts on files in SpECTRE's layout. It takes 12 s alone.
 
 SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 
@@ -785,7 +1013,9 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
   each other: a solver has to pass the time it wrote.
 - **SpacetimeMetrics has no Teukolsky wave.** `test/helpers/teukolsky.jl` is a copy
   of TreeGeneralizedHarmonic's, on which this package cannot depend. It goes when
-  the wave moves to SpacetimeMetrics.
+  the wave moves to SpacetimeMetrics. The scripts load it from there **(proposed)**.
+- **SpECTRE has not read a file of this package.** The order of a row above all rests on
+  reading its source, against its tutorial.
 - **`Ψ₄` cannot be formed from a worldtube file,** which has no `∂_r² g`. It is
   computed where the provider is.
 - **`Ψ₄` at finite radius has the errors of its tetrad and its radius,** `O(M/R)`:
@@ -848,5 +1078,9 @@ pages, unless marked.
 - C. Reisswig, D. Pollney, "Notes on the integration of numerical relativity
   waveforms", Class. Quantum Grav. 28, 195015 (2011),
   [arXiv:1006.1632](https://arxiv.org/abs/1006.1632).
+- M. Boyle, "Transformations of asymptotic gravitational-wave data", Phys. Rev. D 93,
+  084031 (2016), [arXiv:1509.00862](https://arxiv.org/abs/1509.00862). Named by SpECTRE's
+  source; not consulted.
 - SpECTRE's CCE tutorial, <https://spectre-code.org/tutorial_cce.html>, read
-  at v2026.11.17.
+  at v2026.11.17, and its source, <https://github.com/sxs-collaboration/spectre>, at
+  `c05896b` (2026-12-18), read on 2026-12-30.

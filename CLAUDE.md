@@ -48,6 +48,16 @@ julia --project=test test/runtests.jl conventions_tests
 A new test file is `test/<name>_tests.jl`, listed in `TEST_FILES` in
 `test/runtests.jl`; the suite fails on one that is not.
 
+The Teukolsky wave through SpECTRE's CCE (`CODE.md`, "The reference run"), in this order;
+the second needs SpECTRE's release executables and Linux, the others the tests' project:
+
+```bash
+julia --project=test scripts/write_teukolsky_worldtube.jl DATA
+sbatch --export=ALL,SPECTRE=/path/to/CceExecutables,DATA=DATA scripts/spectre/run_spectre_cce.sh
+julia --project=test scripts/check_spectre_points.jl DATA/R0100/points_R0100.txt 100 12
+julia --project=test scripts/compare_strain.jl DATA/R0100/CharacteristicExtractReduction.h5 100
+```
+
 ## Rules and sharp edges
 
 - **Work on a branch** `claude/step-N-<slug>`. No merge into `main`, no push,
@@ -80,6 +90,9 @@ A new test file is `test/<name>_tests.jl`, listed in `TEST_FILES` in
 - **Wrap a metric in `OpaqueMetric`** (`test/helpers/opaque.jl`) before asking for
   its second derivatives or its Riemann tensor in a test: 80 s of compiling
   otherwise, for each type of metric.
+- **SpECTRE's nodal files have `φ` fastest,** although its tutorial says `θ`
+  (`CODE.md`, "SpECTRE's worldtube file"). Its strings have to be ASCII, which HDF5.jl's
+  are not by default.
 - **FastSphericalHarmonics looks unused** in `src/`; loading it is what makes
   the transforms exist.
 
