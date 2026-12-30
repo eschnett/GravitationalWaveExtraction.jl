@@ -8,13 +8,13 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Steps 0 to 5 are done** (2026-12-30), steps 3 and 4 without SpECTRE's own rows: the scaffolding and `CODE.md`
+**Steps 0 to 6 are done** (2026-12-30), steps 3 and 4 without SpECTRE's own rows: the scaffolding and `CODE.md`
 with the conventions and the checked literature; the spheres, the provider,
 the worldtube samples, their modes and the files; `Ψ₄` at finite radius with the ADM integrals and the radiated quantities;
 the writer and the scripts for SpECTRE's CCE, which has not read a file
 of ours yet; the Bondi–Sachs data on the worldtube with the analytic
-worldtubes; and the null cone's grid with the hierarchy of hypersurface
-equations. The design lives in
+worldtubes; the null cone's grid with the hierarchy of hypersurface
+equations; and the evolution from cone to cone. The design lives in
 `CODE.md` from here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
 decided](#what-erik-decided), at the end); every other choice below is
 **(proposed)**.
@@ -423,9 +423,9 @@ numbers are `CODE.md`, "The hierarchy".**)** What it found:
   equation and its `W` source, Eqs. (60), (63), (64b), (66c) and (67), beside
   the `β` sign. `CODE.md`, "Where the papers disagree", has each with the
   error it causes. SpECTRE's code agrees with what is coded here.
-- **One solve takes `0.1–0.2 s`** at `ℓ_max = 16–24` with 12–20 radial
-  points, 70 % of it in the transforms, which take turns. A run of `5000 M`
-  at a step of `M/4` is about three hours.
+- **One solve took `0.1–0.2 s`** at `ℓ_max = 16–24` with 12–20 radial
+  points, 70 % of it in the transforms, which take turns. Step 6 made the
+  transforms ten times faster: `10–20 ms` a solve.
 - **Only `H` is filtered,** after its solve. That moves `H` at the worldtube
   by `2·10⁻¹⁰`, so the evolved `J` there drifts from the worldtube's.
 - **In the worldtube's own gauge the first cone's data leave a small
@@ -456,6 +456,34 @@ numbers are `CODE.md`, "The hierarchy".**)** What it found:
   evolution is stable to `1000 M`.
 - **Noise on the worldtube** at roundoff level does not grow.
 - **The step limit** is recorded against `ℓ_max` and the radial points.
+
+**(Done 2026-12-30:** 3419 assertions at one and at four threads, with the
+tetrad option merged beside it; the suite takes five minutes. The numbers
+are `CODE.md`, "The evolution".**)** What it found:
+
+- **The planned stepper works unchanged:** fourth order, measured as 4.07
+  and 4.03 on the linearised solution.
+- **Exact nonlinear evolutions agree with the null cones followed at the
+  later time:** to `6·10⁻⁸` on flat space seen from a wavy moving surface
+  and `2·10⁻¹⁰` on the bouncing hole, at `ℓ_max = 20`, converging in
+  `ℓ_max` and in the step.
+- **Stable to `1000 M`** on the bouncing, the rotating and an orbiting
+  hole, with errors that are periodic and do not grow. Roundoff noise on
+  the worldtube grows to at most 15 times itself.
+- **`J` at the worldtube is reset** to the worldtube's own after each step.
+  Left alone it drifts linearly, from the filter; without the filter the
+  error on the cone grows. SpECTRE leaves it.
+- **The first cone's cubic ansatz** leaves a transient that falls by `e`
+  in about `18 M` at `R = 15 M`, measured in the worldtube's gauge.
+- **The step limit** is `h/R = 0.1–0.25` at `ℓ_max = 16–24`, so a step of
+  `M/4` is far inside it at any radius planned.
+- **FFTW planned these small transforms for several threads** and spent
+  nearly all its time waiting. Planning for one thread makes a step
+  `30–100 ms`, and `5000 M` at `M/4` about half an hour. The setting is the
+  whole process's: FFTW.jl plans made afterwards are for one thread too.
+- **The extension points for step 7** are a gauge type with a boundary
+  hook between the two stages of the hierarchy, extra evolved components
+  and an observer of each solved cone.
 
 ## Step 7 — Scri⁺: gauge, news, strain, Weyl scalars
 
@@ -522,7 +550,8 @@ Not needed for W5; ordered by what a binary's waveform needs first.
 - **`evolve!(; extract)`:** the sampling at the boundaries of a chunk's
   pieces, after a ghost fill, on rank 0 through `interpolate_state`.
 - **The cadence:** every `M/8`, half the characteristic step, so that
-  each Runge–Kutta stage has a sample.
+  each Runge–Kutta stage has a sample. That is for accuracy: stability
+  allows a far coarser one, and the files shrink with it.
 - **The worldtube radii on radial nodes** of the shells.
 - **The checkpoint** records the time up to which each file is valid. A
   restart passes exactly a time that was written: a gap, or a time that
