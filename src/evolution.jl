@@ -94,7 +94,8 @@ its methods are
   cone: `s.J`, `s.∂J` (`∂_y J`), `s.K`, `s.β`, `s.Q`, `s.U`, and the matrix `s.R`. `s.U` may
   be changed in place by a function of the angles, and nothing else of `s` may be changed;
 - `boundary_J(g, cone, b, extra) -> J`, the worldtube's own `J`, to which `J` at `y = −1`
-  is set after each step, or `nothing` to leave what `H` has made of it.
+  is set after each step, or `nothing` to leave what `H` has made of it;
+- `keeps_ends(g) -> Bool`, whether the filter leaves `H` at both ends of the cone.
 
 Each has a method for any `ConeGauge` that passes the worldtube's own values on and has
 nothing extra, so that a gauge defines what it changes.
@@ -105,6 +106,7 @@ initial_extra(::ConeGauge, cone, b, J) = (;)
 inner_boundary(::ConeGauge, cone, b, extra) = (; b.R, b.β, b.Q, b.U)
 outer_boundary!(::ConeGauge, cone, b, extra, s) = (; b.∂uR, b.W, b.H), (;)
 boundary_J(::ConeGauge, cone, b, extra) = b.J
+keeps_ends(::ConeGauge) = false
 
 """
     WorldtubeGauge()
@@ -144,7 +146,7 @@ function solve_state(cone, gauge, b, state)
     outer, ∂extra = outer_boundary!(gauge, cone, b, extra, s)
     keys(∂extra) == keys(extra) || throw(ArgumentError(
         "the gauge $gauge evolves $(keys(extra)) and gave derivatives of $(keys(∂extra))"))
-    fields = solve_WH(cone, s; outer...)
+    fields = solve_WH(cone, s; outer..., keep_ends=keeps_ends(gauge))
     return SolvedCone(b.t, fields, inner.R, outer.∂uR, extra, ∂extra, b)
 end
 
@@ -290,12 +292,14 @@ const CHECKPOINT_FORMAT = "TreeWaveExtract characteristic state"
 const CHECKPOINT_VERSION = 1
 
 """
-    save_checkpoint(path, ev::CharacteristicEvolution)
+    save_checkpoint(path, ev::CharacteristicEvolution; also = nothing)
 
 Write the state of the evolution to the HDF5 file `path`, in the place of what is there; a
 run that dies meanwhile leaves the old file. [`load_checkpoint`](@ref) reads it.
+`also(h5)` may write more to the same file, in groups of its own, so that what an observer
+keeps is of the same moment.
 """
-function save_checkpoint(path::AbstractString, ev::CharacteristicEvolution)
+function save_checkpoint(path::AbstractString, ev::CharacteristicEvolution; also=nothing)
     b = solved!(ev).worldtube
     φ = ev.cone.filter
     new = path * ".new"
@@ -316,6 +320,7 @@ function save_checkpoint(path::AbstractString, ev::CharacteristicEvolution)
         for (name, x) in pairs(ev.state)
             h5[String(name)] = x
         end
+        also === nothing || also(h5)
     end
     mv(new, path; force=true)
     return nothing

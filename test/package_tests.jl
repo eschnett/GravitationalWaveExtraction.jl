@@ -22,7 +22,9 @@ using TreeWaveExtract
               :NullCone, :ConeFilter, :ConeFields, :solve_cone, :filter_cone,
               :WorldtubeSource, :FileSource, :ProviderSource, :ConeGauge,
               :WorldtubeGauge, :SolvedCone, :CharacteristicEvolution, :evolve!,
-              :inverse_cubic, :save_checkpoint, :load_checkpoint]
+              :inverse_cubic, :save_checkpoint, :load_checkpoint,
+              :PartiallyFlatGauge, :flatten_scri, :SCRI_QUANTITIES, :ScriObserver,
+              :ScriWaveform, :waveform, :bianchi_residuals]
     @test issetequal(names(TreeWaveExtract), public)
     @test all(name -> isdefined(TreeWaveExtract, name), public)
 end

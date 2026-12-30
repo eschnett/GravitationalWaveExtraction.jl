@@ -75,8 +75,9 @@ end
 ∂yU(R, β, K, J, Q) = @. exp(2β) / 2R * (K * Q - J * conj(Q))
 
 # `W` and `H`, from the rest and what the worldtube has of them and of `∂_u R`. `U` may
-# have been changed by a function of the angles since `solve_βQU`.
-function solve_WH(cone::NullCone, s::ConeStage; ∂uR, W, H)
+# have been changed by a function of the angles since `solve_βQU`. `keep_ends` is that of
+# `filter_cone`, for `H`.
+function solve_WH(cone::NullCone, s::ConeStage; ∂uR, W, H, keep_ends::Bool=false)
     (; R, ϵ, J, K, ∂J, JJ̄, ∂JJ̄, ð̄J, ð̄∂J, ðJJ̄, ð̄J̄∂J, β, ∂β, ðβ, Q, U) = s
     z = one_minus_y(cone)
     ∂U = ∂yU(R, β, K, J, Q)
@@ -125,7 +126,7 @@ function solve_WH(cone::NullCone, s::ConeStage; ∂uR, W, H)
                             ðQ / 2 - C̄ðJ / (2K) + C^2)
     ℒ = @. (conj(J) * ∂JJ̄ / (2K^2) - conj(∂J)) / 2
     Hc = integrate_conjugate(cone, (@. SP + z * SR), J, ℒ, H)
-    return ConeFields(β, Q, U, Wc, J, filter_cone(cone, Hc, 2))
+    return ConeFields(β, Q, U, Wc, J, filter_cone(cone, Hc, 2; keep_ends))
 end
 
 """

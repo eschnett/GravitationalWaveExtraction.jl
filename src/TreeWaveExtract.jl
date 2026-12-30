@@ -10,8 +10,9 @@ worldtube data: [`ExtractionSphere`](@ref), [`sample`](@ref),
 [`adm_integrals`](@ref) and [`RadiatedIntegrals`](@ref); the worldtube files
 SpECTRE's characteristic code reads: [`write_spectre`](@ref); the Bondi–Sachs data on
 the worldtube: [`bondi_worldtube`](@ref); the hypersurface equations on a null cone:
-[`solve_cone`](@ref); and the evolution from cone to cone:
-[`CharacteristicEvolution`](@ref) and [`evolve!`](@ref).
+[`solve_cone`](@ref); the evolution from cone to cone: [`CharacteristicEvolution`](@ref) and
+[`evolve!`](@ref); and the waveform at future null infinity: [`PartiallyFlatGauge`](@ref) and
+[`ScriObserver`](@ref).
 """
 module TreeWaveExtract
 
@@ -39,6 +40,8 @@ export WorldtubeSource, FileSource, ProviderSource
 export ConeGauge, WorldtubeGauge, SolvedCone
 export CharacteristicEvolution, evolve!, inverse_cubic
 export save_checkpoint, load_checkpoint
+export PartiallyFlatGauge, flatten_scri
+export SCRI_QUANTITIES, ScriObserver, ScriWaveform, waveform, bianchi_residuals
 
 include("sphere.jl")
 include("provider.jl")
@@ -53,5 +56,8 @@ include("bondi.jl")
 include("cone.jl")
 include("hypersurface.jl")
 include("evolution.jl")
+include("interpolation.jl")
+include("flat_gauge.jl")
+include("scri.jl")
 
 end # module TreeWaveExtract

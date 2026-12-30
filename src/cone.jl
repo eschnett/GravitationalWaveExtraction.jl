@@ -205,18 +205,25 @@ angular_at_r(cone, ϵ, f, s::Integer, which::Symbol...) =
     angular_at_r(cone, ϵ, f, ∂y(cone, f), s, which...)
 
 """
-    filter_cone(cone, f, s)
+    filter_cone(cone, f, s; keep_ends = false)
 
 The field `f` of spin `s` on the cone, filtered by the cone's [`ConeFilter`](@ref) in
-the angles and along the rays; `f` itself if the cone has none.
+the angles and along the rays; `f` itself if the cone has none. With `keep_ends` the radial
+part leaves the values at the worldtube and at scri⁺ as they are: what it would change them by
+is given back with a function linear in `y`.
 """
-function filter_cone(cone::NullCone, f::Array{<:Number,3}, s::Integer)
+function filter_cone(cone::NullCone, f::Array{<:Number,3}, s::Integer; keep_ends::Bool=false)
     φ = cone.filter
     φ === nothing && return f
-    (; modal, nodal) = cone.radial
+    (; modal, nodal, y) = cone.radial
     n = length(cone.radial)
     damping = [exp(-φ.α * (k / (n - 1))^(2φ.halfpower)) for k in 0:(n - 1)]
-    return filter_angles(cone, complex(along_rays(nodal * Diagonal(damping) * modal, f)), s)
+    A = nodal * Diagonal(damping) * modal
+    if keep_ends
+        lost = I - A
+        A += (1 .- y) / 2 * lost[1:1, :] + (1 .+ y) / 2 * lost[n:n, :]
+    end
+    return filter_angles(cone, complex(along_rays(A, f)), s)
 end
 
 # The filter's part in the angles, on a sphere or a stack of them.
