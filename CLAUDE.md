@@ -1,0 +1,84 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+**Contents**
+
+- [Read first, and where things go](#read-first-and-where-things-go)
+- [What this is](#what-this-is)
+- [Commands](#commands)
+- [Rules and sharp edges](#rules-and-sharp-edges)
+- [Repository facts](#repository-facts)
+
+## Read first, and where things go
+
+Read `CODE.md` before changing anything non-trivial, its "Conventions" before
+writing any formula. `CODE.md` is the current design in the present tense,
+`PLAN.md` the work breakdown, `HISTORY.md` who decided what and when. Every
+fact lives in one file. Keep the tables of contents current. The style is the
+sibling Tree* packages': 4-space indent, about 90 columns, prose-first
+docstrings, `ArgumentError`s that say why, testsets named as claims, each
+opening with a comment naming the failure it guards.
+
+## What this is
+
+Gravitational-wave extraction for TreeGeneralizedHarmonic, by
+Cauchy-characteristic extraction, with `Ψ₄` at finite radius as a cross-check.
+The solver depends on this package, never the other way round.
+
+## Commands
+
+The whole suite, at one thread and at four:
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.test()'
+```
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.test(julia_args=["--threads=4"])'
+```
+
+One file or several (once per checkout, first
+`julia --project=test -e 'using Pkg; Pkg.instantiate()'`):
+
+```bash
+julia --project=test test/runtests.jl conventions_tests
+```
+
+A new test file is `test/<name>_tests.jl`, listed in `TEST_FILES` in
+`test/runtests.jl`; the suite fails on one that is not.
+
+## Rules and sharp edges
+
+- **Work on a branch** `claude/step-N-<slug>`. No merge into `main`, no push,
+  no remote, unless Erik asks. No AI attribution in commits or files.
+- **A step** implements, measures, records: measured numbers go into the
+  commit body and `CODE.md`. A decision `PLAN.md` leaves open is marked
+  **(proposed)** in `CODE.md` and recorded in `HISTORY.md`.
+- **Never loosen an assertion** to get green; report the failure.
+- **Every formula from a paper** goes into `CODE.md` with its equation number
+  before it is coded. The papers have misprints: `CODE.md`, "Where the papers
+  disagree".
+- **Spectral tests assert convergence** at three resolutions or more, down to
+  a stated floor.
+- **The spin weight is not stored** with a field; every transform and every
+  `ð` takes it as an argument, and a wrong one is not an error.
+- **AbstractSphericalHarmonics' `tensor_gradient` and `SpinTensor` have the
+  opposite dyad** (`CODE.md`, "`ð` and `ð̄`").
+- **`EquiangularGrid`'s quadrature is exact to `ℓ_max` only,** not for a
+  product of two band-limited fields.
+- **The first transform of a new `(s, ℓ_max)` is not thread-safe**
+  (`CODE.md`, "Known limitations").
+- **FastSphericalHarmonics looks unused** in `src/`; loading it is what makes
+  the transforms exist.
+
+## Repository facts
+
+- No remote yet. `.github/workflows/CI.yml` is there for when there is one.
+- `Manifest.toml` files are gitignored. `test/Project.toml` takes the package
+  by path and SpacetimeMetrics from its GitHub `main`, through `[sources]`.
+  The sibling checkouts under `~/src/jl` are not what the tests see; do not
+  edit them from here.
+- AbstractSphericalHarmonics comes from General, `"1.2"`. HDF5 stays at
+  `"0.17"` with TreeAMR and TreeGeneralizedHarmonic.
+- Julia 1.13, the floor of every Tree* package.
