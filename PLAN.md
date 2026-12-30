@@ -8,9 +8,10 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Steps 0 and 1 are done** (2026-12-30): the scaffolding and `CODE.md` with
-the conventions and the checked literature; then the spheres, the provider,
-the worldtube samples, their modes and the files. The design lives in
+**Steps 0, 1 and 2 are done** (2026-12-30): the scaffolding and `CODE.md`
+with the conventions and the checked literature; the spheres, the provider,
+the worldtube samples, their modes and the files; and `Ψ₄` at finite radius
+with the ADM integrals and the radiated quantities. The design lives in
 `CODE.md` from here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
 decided](#what-erik-decided), at the end); every other choice below is
 **(proposed)**.
@@ -223,14 +224,36 @@ package's `CODE.md`, "The waveform".
 **Accept:**
 
 - **`Ψ₄` pointwise** against SpacetimeMetrics' `RiemannTensor` contracted
-  with the same tetrad, on boosted Kerr and on the Teukolsky wave, to
-  roundoff of the scale.
+  with the same tetrad: on boosted Kerr to roundoff of the scale, and on the
+  Teukolsky wave to second order in its amplitude, since the wave is a
+  linearised solution and `E_ij` uses the vacuum equations.
 - **The convention:** the sign and normalisation from the Teukolsky
   wave's analytic strain, written into `CODE.md`.
-- **The Teukolsky wave's `(2, 0)` mode** is the analytic one; every other
-  mode is at roundoff.
+- **The Teukolsky wave's `(2, 0)` mode** is the analytic one to second
+  order in the amplitude. The modes with `m ≠ 0` or odd `ℓ` are at
+  roundoff; `(4, 0)`, `(6, 0)` and `(8, 0)` are of second order.
 - **The ADM mass** of a static and a boosted Kerr-Schild hole at radius
   `R`, with its `1/R` approach recorded.
+
+**(Done 2026-12-30:** 1613 assertions at one and at four threads, two
+minutes, most of it compiling second derivatives. The numbers are `CODE.md`,
+"`Ψ₄` at finite radius".**)** What it found:
+
+- **The convention is `Ψ₄ = −∂_t² h`,** `h = h₊ − i h×`, with Ruiz et al.'s
+  and WeylScal4's tetrad. On the Teukolsky wave `R Ψ₄ + ∂_t² (R h)` falls as
+  `R⁻⁴`. Moxon et al. (2020) have the same sign, so nothing is converted at
+  scri⁺.
+- **Boosted Kerr:** `2·10⁻¹⁸` against the Riemann contraction.
+- **The ADM integrals have two forms.** The linearised one is exact on
+  Kerr-Schild holes at every radius, to `7·10⁻¹⁶`. The one on the physical
+  metric approaches as `1/R`: the static hole's mass is `1.2 %` low at
+  `80 M`.
+- **The radiated integrals are trapezoidal,** `0.8 %` low in energy at a
+  step of `1/4` on a test pulse, `0.2 %` at `1/8`.
+- **TreeGeneralizedHarmonic's design says "Gram–Schmidt from `r̂`, as
+  WeylScal4",** but WeylScal4 starts from `e_φ`. WeylScal4 is followed.
+- **`Ψ₄` cannot be formed from a worldtube file,** which has no `∂_r² g`.
+  It is computed where the provider is.
 
 ## Step 3 — Worldtube files for SpECTRE's CCE
 
