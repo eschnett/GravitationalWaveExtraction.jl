@@ -8,10 +8,16 @@ using StaticArrays
 using Test
 using TreeWaveExtract
 
-@testset "The package exports nothing yet" begin
-    # Guards against a name of the skeleton, or a helper, becoming public
-    # interface before a step designs it.
-    @test names(TreeWaveExtract) == [:TreeWaveExtract]
+@testset "The public names are the ones designed" begin
+    # Guards against a helper becoming public interface before a step designs
+    # it, and against an export of a name that does not exist.
+    public = [:TreeWaveExtract, :ExtractionSphere, :MetricJet1, :MetricJet2,
+              :metric_time_derivative, :analytic_provider, :WorldtubeValues,
+              :WorldtubeSample, :sample, :WORLDTUBE_QUANTITIES, :WorldtubeModes,
+              :worldtube_modes, :WorldtubeFile, :WorldtubeSeries, :open_worldtube,
+              :read_worldtube]
+    @test issetequal(names(TreeWaveExtract), public)
+    @test all(name -> isdefined(TreeWaveExtract, name), public)
 end
 
 @testset "Loading the package loads the EquiangularGrid backend" begin
