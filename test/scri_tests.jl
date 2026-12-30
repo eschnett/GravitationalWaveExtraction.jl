@@ -1,7 +1,8 @@
-# The partially flat gauge and the waveform at scri⁺. The references are the null
+# The partially flat gauge, the waveform at scri⁺ and its file. The references are the null
 # rays of a worldtube with other angles, exact solutions whose waveform is known, the Riemann
 # tensor, and the identities among the outputs.
 
+using HDF5
 using LinearAlgebra
 using SpacetimeMetrics
 using StaticArrays
@@ -290,4 +291,113 @@ end
         @test all(≈(p(t)), row.news) && all(≈(-dp(t)), row.psi4)
     end
     @test length(s.cuts) < 9
+end
+
+file_modes(m, sphere, t) = worldtube_modes(sample(analytic_provider(m, t), sphere, t))
+function write_rows(path, m, sphere, times; restart=nothing)
+    open_worldtube(path, sphere; restart) do f
+        foreach(t -> push!(f, file_modes(m, sphere, t)), times)
+    end
+end
+same_waveform(a, b) = a.t == b.t && all(a[q] == b[q] for q in keys(SCRI_QUANTITIES))
+
+@testset "The waveform of a growing worldtube file is the uninterrupted one, to the bit" begin
+    # Guards the checkpoint of what the rows wait for, and rows that are lost or come twice.
+    mktempdir() do dir
+        whole, growing, out, again = joinpath.(dir, ("whole.h5", "growing.h5", "out.h5",
+                                                     "again.h5"))
+        m, sphere = BOUNCING.metric, tube(BOUNCING, 6)
+        times = 0:0.25:8
+        write_rows(whole, m, sphere, times)
+        options = (; nradial=6, output_lmax=4)
+        done = extract_waveform(whole, out; options...)
+        w = read_waveform(out)
+        @test done.u == 8 && done.steps == 16 && done.rows == length(w) ≥ 11
+        @test w.t == 0.5 .* (0:(length(w) - 1)) && w.lmax == 4
+
+        # In between a crash after rows that the checkpoint does not know.
+        write_rows(growing, m, sphere, times[1:12])
+        extract_waveform(growing, again; options...)
+        cp(again * ".checkpoint", joinpath(dir, "old"))
+        write_rows(growing, m, sphere, times[13:25]; restart=times[13])
+        extract_waveform(growing, again; options..., checkpoint_steps=2)
+        @test 8 < length(read_waveform(again)) < length(w)
+        mv(joinpath(dir, "old"), again * ".checkpoint"; force=true)
+        extract_waveform(growing, again; options...)
+        write_rows(growing, m, sphere, times[26:33]; restart=times[26])
+        @test extract_waveform(growing, again; options...).rows == length(w)
+        @test same_waveform(read_waveform(again), w)
+        @test extract_waveform(growing, again; options...).steps == 0
+        @test same_waveform(read_waveform(again), w)
+
+        # What it does not continue.
+        @test_throws "nradial" extract_waveform(growing, again; options..., nradial=8)
+        rm(again * ".checkpoint")
+        @test_throws "no checkpoint" extract_waveform(growing, again; options...)
+        mv(again, again * ".moved")
+        @test extract_waveform(growing, again; options..., stride=2, cadence=0.25).steps == 8
+        v = read_waveform(again)
+        @test v.t[2] == 0.25
+        # The coarser steps are the same waveform but for their error.
+        @test largest(v[:psi2][:, 1:2:9] - w[:psi2][:, 1:5]) < 1e-2
+    end
+end
+
+@testset "A waveform file returns what was written, and a restart cuts its rows" begin
+    # Guards the layout that readers without this package rely on.
+    mktempdir() do dir
+        path = joinpath(dir, "w.h5")
+        row(k) = map(s -> ComplexF64[k * s + im * j / 3 for j in 1:9], SCRI_QUANTITIES)
+        file = open_waveform(path; lmax=2, attributes=(; worldtube_radius=50.0))
+        for k in 1:5
+            push!(file, k / 10, row(k))
+        end
+        @test_throws ArgumentError push!(file, 0.5, row(6))
+        @test_throws ArgumentError push!(file, 0.6, map(f -> f[1:4], row(6)))
+        close(file)
+        w = read_waveform(path)
+        @test w.t == (1:5) ./ 10 && w[:psi1] == stack(k -> row(k).psi1, 1:5)
+        @test w[:strain, 1, -1] == [row(k).strain[2] for k in 1:5]
+        h5open(path) do h5
+            @test read(attributes(h5)["worldtube_radius"]) == 50
+            @test h5["news"][:, 2] == [0.2; reinterpret(Float64, row(2).news)]
+            @test all(k -> haskey(attributes(h5), String(k)), keys(SCRI_QUANTITIES))
+        end
+        @test_throws ArgumentError open_waveform(path; lmax=2)
+        @test_throws ArgumentError open_waveform(path; lmax=3, restart=0.2)
+        file = open_waveform(path; lmax=2, restart=0.3)
+        push!(file, 0.35, row(9))
+        close(file)
+        @test read_waveform(path).t == [0.1, 0.2, 0.35]
+        @test_throws ArgumentError read_waveform(joinpath(dir, "none.h5"))
+    end
+end
+
+@testset "The script finds the differences from a file in SpECTRE's layout" begin
+    # Guards the names and the columns. SpECTRE's own files have not been seen.
+    include("../scripts/compare_spectre.jl")
+    mktempdir() do dir
+        ours, theirs = joinpath(dir, "ours.h5"), joinpath(dir, "theirs.h5")
+        f(t, l, m, s) = l ≥ abs(s) ? cis(0.3t + l) / (l + abs(m - 1) + 1) : 0.0im
+        modes(t, l) = map(s -> ComplexF64[f(t, l, m, s) for l in 0:l for m in (-l):l],
+                          SCRI_QUANTITIES)
+        file = open_waveform(ours; lmax=4)
+        foreach(t -> push!(file, t, modes(t, 4)), 0:0.25:10)
+        close(file)
+        h5open(theirs, "w") do h5
+            legend = ["time"; [p * " Y_$l,$m" for l in 0:3 for m in (-l):l
+                               for p in ("Real", "Imag")]]
+            for (name, theirname) in pairs(SPECTRE_NAMES)
+                t = 0:0.4:12
+                rows = stack(t -> (x = modes(t, 3)[name]; name === :psi1 && (x[7] += 1e-3);
+                                   [t; reinterpret(Float64, x)]), t)
+                h5["SpectreR0100.cce/$theirname"] = rows
+                attributes(h5["SpectreR0100.cce/$theirname"])["Legend"] = legend
+            end
+        end
+        r = compare_spectre(theirs, ours, 100; skip=1)
+        @test r.strain.times == (1.2, 10.0) && r.strain.modes[1][3] < 1e-7
+        @test r.psi1.modes[1][1:2] == (2, 0)
+        @test r.psi1.modes[1][3] ≈ 1e-3 rtol = 1e-3
+    end
 end

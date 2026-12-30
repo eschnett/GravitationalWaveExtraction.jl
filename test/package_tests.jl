@@ -24,7 +24,8 @@ using TreeWaveExtract
               :WorldtubeGauge, :SolvedCone, :CharacteristicEvolution, :evolve!,
               :inverse_cubic, :save_checkpoint, :load_checkpoint,
               :PartiallyFlatGauge, :flatten_scri, :SCRI_QUANTITIES, :ScriObserver,
-              :ScriWaveform, :waveform, :bianchi_residuals]
+              :ScriWaveform, :waveform, :bianchi_residuals, :WaveformFile,
+              :open_waveform, :read_waveform, :StridedSource, :extract_waveform]
     @test issetequal(names(TreeWaveExtract), public)
     @test all(name -> isdefined(TreeWaveExtract, name), public)
 end
