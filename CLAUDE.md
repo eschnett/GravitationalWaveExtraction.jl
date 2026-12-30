@@ -58,6 +58,12 @@ julia --project=test scripts/check_spectre_points.jl DATA/R0100/points_R0100.txt
 julia --project=test scripts/compare_strain.jl DATA/R0100/CharacteristicExtractReduction.h5 100
 ```
 
+And SpECTRE's Bondi–Sachs data on the worldtube against this package's:
+
+```bash
+julia --project=test scripts/compare_bondi.jl WORLDTUBE.h5 DATA/R0100/BondiCceR0100.h5
+```
+
 ## Rules and sharp edges
 
 - **Work on a branch** `claude/step-N-<slug>`. No merge into `main`, no push,

@@ -293,3 +293,44 @@ end
     @test errs[1][3] ≈ errs[2][3] rtol = 0.05
     @test errs[2][3] ≈ errs[3][3] rtol = 0.005
 end
+
+module BondiScripts
+include("../scripts/compare_bondi.jl")
+end
+
+@testset "SpECTRE's Bondi–Sachs file is read, from a file in its layout" begin
+    # Guards the comparison before there is a file of SpECTRE's: with m ≥ 0 only for the
+    # real fields, and a known error in one quantity.
+    mktempdir() do dir
+        sphere = ExtractionSphere(NEAR..., 10)
+        worldtube, bondi = joinpath(dir, "w.h5"), joinpath(dir, "BondiCceR0012.h5")
+        times = [0.5, 0.75, 1.0]
+        ws = [worldtube_modes(sample(analytic_provider(MOVING_HOLE, t), sphere, t))
+              for t in times]
+        open_worldtube(file -> foreach(w -> push!(file, w), ws), worldtube, sphere)
+        bs = bondi_worldtube.(ws)
+        h5open(bondi, "w") do h5
+            for (name, f) in BondiScripts.SPECTRE_BONDI
+                real_field = BONDI_QUANTITIES[f] == 0
+                legend, rows = ["Time"], [[t] for t in times]
+                for l in 0:8, m in (real_field ? 0 : -l):l
+                    c = [bondi_modes(b, f)[l^2 + l + m + 1] for b in bs]
+                    f === :U && l == 2 && m == 1 && (c .+= 1e-3im)
+                    push!(legend, "Re($l,$m)")
+                    push!.(rows, real.(c))
+                    (real_field && m == 0) && continue
+                    push!(legend, "Im($l,$m)")
+                    push!.(rows, imag.(c))
+                end
+                h5["$name.dat"] = stack(rows)
+                attributes(h5["$name.dat"])["Legend"] = legend
+            end
+        end
+        result = BondiScripts.compare_bondi(worldtube, bondi)
+        @test length(result) == 9
+        for (f, r) in result
+            @test r.times == 3 && r.size > 0
+            @test isapprox(r.difference, f === :U ? 1e-3 : 0; atol=1e-13)
+        end
+    end
+end

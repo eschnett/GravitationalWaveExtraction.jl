@@ -900,6 +900,10 @@ In `bondi_tests`. "The modes" is the production path.
 - **The cost** at one time: 10 ms from the modes at `ℓ_max = 16` to `24`, nearly all of it
   the 40 transforms, and 1 to 2 ms from a sample. A run of `5000 M` at `M/8` takes 7 minutes.
 
+`scripts/compare_bondi.jl WORLDTUBE BONDI` compares this, quantity by quantity, with the
+`BondiCceRXXXX.h5` that SpECTRE's `PreprocessCceWorldtube` leaves. **It has not been run on a
+file of SpECTRE's,** only on one made here in its layout.
+
 ## The analytic worldtubes
 
 `test/helpers/bondi_solutions.jl`: vacuum metrics, each a SpacetimeMetrics `AbstractMetric` and
@@ -1176,8 +1180,9 @@ with the equation of Barkett et al. (2020), and the third column is that documen
 
 `BondiCceRXXXX.h5`, which `PreprocessCceWorldtube` writes, has the result as modes: `Beta, DrJ,
 DuR, H, J, Q, R, U, W`, each with `.dat`. For a field of spin 0 it has `m ≥ 0` only and no
-imaginary part of `m = 0` (`Cce/WorldtubeModeRecorder.cpp`). Step 4 can be compared with it
-quantity by quantity, before any evolution.
+imaginary part of `m = 0` (`Cce/WorldtubeModeRecorder.cpp`). Its columns
+are named `Time`, `Re(l,m)` and `Im(l,m)`. `scripts/compare_bondi.jl` compares it with this
+package's data, before any evolution.
 
 ## Where the papers disagree
 
@@ -1280,7 +1285,7 @@ and not for each type of metric.
 
 - **`bondi_tests`:** the Bondi–Sachs data against closed forms and against the null cone, the
   spin weights, a rotated sphere, the modes against the provider, the analytic worldtubes'
-  vacuum equations and news. It adds 20 s
+  vacuum equations and news, and the script on a file in SpECTRE's layout. It adds 20 s
   to the suite, and takes 80 s alone, 50 of them to compile the Ricci tensor.
 
 SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
