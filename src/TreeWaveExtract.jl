@@ -7,8 +7,9 @@ radius as a cross-check. `CODE.md` is the design. So far there are the
 worldtube data: [`ExtractionSphere`](@ref), [`sample`](@ref),
 [`worldtube_modes`](@ref) and the files, [`open_worldtube`](@ref) and
 [`read_worldtube`](@ref); `Ψ₄` at finite radius: [`psi4_modes`](@ref),
-[`adm_integrals`](@ref) and [`RadiatedIntegrals`](@ref); and the worldtube files
-SpECTRE's characteristic code reads: [`write_spectre`](@ref).
+[`adm_integrals`](@ref) and [`RadiatedIntegrals`](@ref); the worldtube files
+SpECTRE's characteristic code reads: [`write_spectre`](@ref); and the Bondi–Sachs
+data on the worldtube: [`bondi_worldtube`](@ref).
 """
 module TreeWaveExtract
 
@@ -30,6 +31,7 @@ export psi4, Psi4Modes, psi4_modes
 export ADMIntegrals, adm_integrals
 export RadiatedIntegrals, radiated_flux
 export SpectreFile, open_spectre, write_spectre, spectre_points, spectre_filename
+export BONDI_QUANTITIES, BondiWorldtube, bondi_worldtube, bondi_modes
 
 include("sphere.jl")
 include("provider.jl")
@@ -40,5 +42,6 @@ include("weyl.jl")
 include("adm.jl")
 include("radiation.jl")
 include("spectre.jl")
+include("bondi.jl")
 
 end # module TreeWaveExtract

@@ -1,11 +1,13 @@
 # TreeWaveExtract — Design
 
-**Status.** Steps 0 to 3 of `PLAN.md`: the conventions, [the worldtube
+**Status.** Steps 0 to 4 of `PLAN.md`: the conventions, [the worldtube
 data](#the-worldtube-data) and [`Ψ₄` at finite radius](#ψ₄-at-finite-radius),
-the first two of the three layers under [The design](#the-design), and [the worldtube
-files for SpECTRE](#spectres-cce-as-a-reference), on which SpECTRE itself has not run.
-The third layer is planned, not built; `PLAN.md` says which step builds what, and `HISTORY.md` who
-decided it and when.
+the first two of the three layers under [The design](#the-design); [the worldtube
+files for SpECTRE](#spectres-cce-as-a-reference), on which SpECTRE itself has not run;
+and of the third layer its boundary, [the Bondi–Sachs data on the
+worldtube](#the-bondisachs-data-on-the-worldtube). The characteristic evolution and the
+extraction at scri⁺ are planned, not built; `PLAN.md` says which step builds what, and
+`HISTORY.md` who decided it and when.
 
 **Contents**
 
@@ -33,6 +35,15 @@ decided it and when.
   - [The modes of `R Ψ₄`](#the-modes-of-r-ψ₄)
   - [The ADM integrals](#the-adm-integrals)
   - [The radiated energy and momenta](#the-radiated-energy-and-momenta)
+- [The Bondi–Sachs data on the worldtube](#the-bondisachs-data-on-the-worldtube)
+  - [The interface](#the-interface)
+  - [The derivatives of the metric](#the-derivatives-of-the-metric)
+  - [The null generators](#the-null-generators)
+  - [The metric in affine null coordinates](#the-metric-in-affine-null-coordinates)
+  - [The Bondi–Sachs quantities](#the-bondisachs-quantities)
+  - [What the hierarchy needs](#what-the-hierarchy-needs)
+  - [What was measured](#what-was-measured)
+- [The analytic worldtubes](#the-analytic-worldtubes)
 - [SpECTRE's CCE as a reference](#spectres-cce-as-a-reference)
   - [SpECTRE's worldtube file](#spectres-worldtube-file)
   - [The writer](#the-writer)
@@ -694,6 +705,264 @@ them back: a run continued from them is the uninterrupted one to the bit.
 A `push!` takes 2 µs. Nothing here is written to a file; that waits for the
 solver's step.
 
+## The Bondi–Sachs data on the worldtube
+
+What the characteristic code takes from the Cauchy run: the metric on the sphere, turned
+into the variables of [the Bondi–Sachs
+metric](#the-dyad-and-the-bondisachs-variables) there. The method is Bishop et al.'s
+(1998) in the form of Barkett et al. (2020), Sec. IV, in which the boundary is the
+worldtube itself and not a sphere of constant Bondi radius. Equation numbers "B" below are
+those of arXiv:1910.09677v2, and "M" those of Moxon et al. (2020), arXiv:2007.01339v2.
+The code is `src/bondi.jl`.
+
+### The interface
+
+    bondi_worldtube(modes::WorldtubeModes; lmax)   the production path, from a file:
+                                                   read_worldtube(path)[n]
+    bondi_worldtube(sample::WorldtubeSample)       with a provider's derivatives
+    bondi_modes(b, name)                           the modes of one field
+    BONDI_QUANTITIES                               the fields' names and spin weights
+
+Both return a `BondiWorldtube`: the time, the sphere, and a matrix over the sphere's points
+for each of the fields
+
+| field | meaning | weight | held fixed | equation |
+|---|---|---|---|---|
+| `R` | the worldtube's Bondi radius | 0 | | B(33), B(42) |
+| `∂uR` | `∂_u R(u, x^A)` | 0 | `λ` and `y`: along the worldtube | B(35), B(44) |
+| `ðR` | `ð R(u, x^A)` | 1 | `u`, `λ` and `y` | spectral |
+| `β` | | 0 | | B(51) |
+| `Q` | | 1 | | B(57) |
+| `U` | | 1 | | B(54) |
+| `W` | | 0 | | B(55) |
+| `J` | | 2 | | B(45) |
+| `H` | `∂_u J` | 2 | **`y`**, so along the worldtube | B(48) |
+| `∂rβ`, `∂rU`, `∂rJ` | `∂_r` | 0, 1, 2 | `u` and the angles | B(53), B(56), B(47) over `∂_λ R` |
+| `Hr` | `∂_u J` | 2 | **the Bondi radius `r`** | B(49), B(50) |
+
+- **The coordinates** `u` and `x^A` are the Cauchy time `t` and the sphere's angles on the
+  worldtube, and constant along the outgoing null rays from it.
+- **At the worldtube, `y = −1`, `∂_y = (R/2) ∂_r`** by M(46a). The fields have `∂_r`
+  **(proposed)**.
+- **The names** `∂uR, ðR, ∂rJ …` and that the fields are matrices of values, real where the
+  quantity is, are **(proposed)**; the modes are made on request.
+- **`lmax`** puts the result on a finer grid than the modes', so that the products below alias
+  less **(proposed)**. It is the modes' own by default.
+- **Refused** with an `ArgumentError`: a worldtube from which the rays do not leave outwards,
+  `N ≤ 0` below, as on or inside a horizon; and a cone that does not expand, `∂_λ R ≤ 0`,
+  where `β` does not exist.
+
+### The derivatives of the metric
+
+A provider has `∂_i g_ab`. A worldtube file has the modes of `g_ab`, `∂_r g_ab` and
+`∂_t g_ab`, and with `ð f = q^A ∂_A f` on the spin-0 Cartesian components and
+
+    m^i = q^A ∂_A n^i = −(e_θ + i e_φ)^i,     m^i m_i = 0,   m^i m̄_i = 2
+
+the gradient is
+
+    ∂_i g_ab = n_i ∂_r g_ab + (1/r̆) Re(ð g_ab  m̄_i),     r̆ the coordinate radius.
+
+The lapse and the shift in the file are not used; they are formed again from `g_ab`
+**(proposed)**, so that both ways are the same algebra from there on.
+
+### The null generators
+
+    s^i = γ^ij n_j/σ,  σ² = γ^ij n_i n_j                          B(20)
+    ν^μ = (1, −β^i)/α                                            B(21)
+    ℓ^μ = (ν^μ + s^μ)/N,   N = α − β_i s^i                        B(22)
+
+`s^i` is the sphere's unit normal, which the `e_r` of [`Ψ₄`'s
+triad](#the-tetrad-and-ψ₄) is not. The normalisation is `g(ℓ, ∂_t) = −1`. The derivative
+of these along any direction, `d` the metric's and `dn` that of the coordinate normal, is
+
+    ds^i = −γ^ij dγ_jk s^k + ½ s^i (s^j dγ_jk s^k) + (γ^ij dn_j − s^i s^j dn_j)/σ
+    dν^μ = (−dα, β^i dα − α dβ^i)/α²
+    dℓ^μ = [dν^μ + ds^μ − ℓ^μ (dα − d(β_i) s^i − β_i ds^i)]/N
+
+with `dα` and `dβ^i` as [for the sampled quantities](#the-sampled-quantities). For `d = ∂_t`,
+`dn = 0`, they are B(23)–B(25). For `d = q^A ∂_A`, `dn = m`; the paper does not write it out.
+
+### The metric in affine null coordinates
+
+`λ` is the affine parameter of the rays, zero on the worldtube, and `(u, λ, x^A)` the
+coordinates of B(26)–B(32), with `g_uλ = −1`, `g_λλ = g_λA = 0`. Their angular components are
+contracted with the dyad: with `p^i = r̆ m^i = q^A ∂_A x^i`, `L^μ = q^A ∂_A ℓ^μ` and
+`∂_λ = ℓ^μ ∂_μ` on Cartesian components, B(31) is
+
+    a = ½ q^A q^B g_AB = ½ p^i p^j γ_ij                 k = ½ q^A q̄^B g_AB = ½ p^i p̄^j γ_ij
+    ∂_u a = ½ p^i p^j ∂_t γ_ij                          ∂_u k = ½ p^i p̄^j ∂_t γ_ij
+    ∂_λ a = ½ p^i p^j ∂_λ γ_ij + L^μ p^i g_μi           ∂_λ k = Re(½ p^i p̄^j ∂_λ γ_ij + L^μ p̄^i g_μi)
+    c = q^A g_uA = p^i g_ti
+    ∂_λ c = L^μ g_tμ + p^i ∂_λ g_ti + p^i g_iμ ∂_u ℓ^μ
+
+The dyad does not depend on `u` or `λ`. The Bondi radius is the fourth root of the
+determinant, and its derivative along `u` or `λ` is B(35):
+
+    R⁴ = det g_AB/det q_AB = k² − |a|²,     dR = (k dk − Re(ā da))/(2R³)
+
+`ðR` and `ð ∂_λ R` are taken spectrally, by the transform on the sphere, as SpECTRE does:
+the second would need second derivatives of the metric. The inverse of the angular metric is,
+on `w = q^A w_A`,
+
+    up(w) = q_A g^AB w_B = (k w − a w̄)/R⁴
+    (∂_λ up)(w) = (∂_λ k w − ∂_λ a w̄)/R⁴ − 4 (∂_λ R/R) up(w)
+
+and `v^A w_A = Re(V w̄)` for `V = q_A v^A`. With it B(32) reads
+
+    G = q_A g^λA = up(c),   ∂_λ G = up(∂_λ c) + (∂_λ up)(c),   g^λλ = −g_tt + Re(G c̄).
+
+### The Bondi–Sachs quantities
+
+    J = a/R²,   K = k/R²                                                  B(45)
+    ∂_λ J = ∂_λ a/R² − 2 (∂_λ R/R) J,   ∂_λ K = Re(J̄ ∂_λ J)/K              B(47)
+    H = ∂_u a/R² − 2 (∂_u R/R) J                                           B(48)
+    β = −½ ln ∂_λ R                                                        B(51)
+    ∂_λ β = R/(8 ∂_λ R) (|∂_λ J|² − (∂_λ K)²)                               B(53)
+    U = −(G + up(ðR)/∂_λ R)                                                B(54)
+    W = [∂_λ R g^λλ + 2 (Re(G ð̄R) − ∂_u R) + Re(up(ðR) ð̄R)/∂_λ R − 1]/R     B(55), B(37)
+    ∂_λ U = −[∂_λ G + up(ð∂_λ R)/∂_λ R + (∂_λ up)(ðR)/∂_λ R] + 2 ∂_λ β (U + G)   B(56)
+    Q = R² (J ∂_λ Ū + K ∂_λ U)                                             B(57)
+    ∂_r = ∂_λ/∂_λ R                                                        B(38)
+    H_r = H − ∂_u R ∂_r J                                                  B(49)
+
+`e^{2β} ∂_λ R = 1` turns `Q`'s definition into the form with `∂_λ`.
+
+**The vacuum equations are used once,** in B(53), which replaces `∂_λ² R`. So `Q`, `∂rU` and
+`∂rβ` assume vacuum at the worldtube, and nothing else does. The sign of B(53) is right and
+that of the two papers after it wrong: [below](#where-the-papers-disagree).
+
+### What the hierarchy needs
+
+The hypersurface equations of Moxon et al. (2020) in `y`, each integrated from `y = −1`:
+
+| equation | integrates | boundary value | coefficients from the worldtube |
+|---|---|---|---|
+| M(53) | `∂_y β` | `β` | |
+| M(56) | `(1 − y) ∂_y Q + 2Q` | `Q` | `ðR/R` |
+| M(59) | `∂_y U` | `U` | `R` |
+| M(62) | `(1 − y) ∂_y W + 2W` | `W` | `R`, `ðR/R` |
+| M(65), M(66) | `(1 − y) ∂_y H + H + …` | `H`, at fixed `y` | `R`, `ðR/R`, `∂_u R/R` |
+
+- **Step 5 needs `β, Q, U, W, H` and `R, ∂_u R, ðR`,** and no radial derivative. M(65) is for
+  the `H` of this package, at fixed `y`. An `ð` at fixed `r` applied twice needs `ððR` and
+  `ðð̄R` too, by M(46c); they come from `R`'s modes.
+- **Step 6 needs `J` and `∂_r J`** for the first cone.
+- **Step 7 needs `∂_r U` too:** the `Q` of the partially flat gauge, M(B1), is made from it by
+  M(B2). `H` there, M(B3), takes `H`, `J` and `∂_u R` from here and `∂_r J` from the volume.
+- **`Hr` and `∂rβ`** are for comparisons only, with SpECTRE, the papers and the analytic
+  solutions.
+
+### What was measured
+
+In `bondi_tests`. "The modes" is the production path.
+
+- **Schwarzschild at rest,** Kerr-Schild, at `15 M` from the modes: `β`, `U`, `J`, `∂rU`,
+  `∂rJ` below `7·10⁻¹⁶`; `H`, `Hr`, `∂uR` zero; `Q` to `5.5·10⁻¹⁵` and `ðR` to
+  `1.7·10⁻¹⁴`, which are of size `R` times rounding; `R` the coordinate radius and
+  `W = −2M/R²` to rounding. The same holds at `3 M` and `100 M`.
+- **Against the null cone itself** (`test/helpers/null_cone.jl`): the rays followed off the
+  worldtube to second order, the metric pulled back to their coordinates, and everything
+  differenced in `BigFloat`, `∂_λ² R` included. It shares no formula with the above and does
+  not use the vacuum equations. For a spinning, boosted, displaced hole at `12 M`, the
+  bouncing hole at `15 M` and a displaced gauge wave, where no field vanishes, all thirteen
+  agree to `4·10⁻¹⁶`, but for `ðR` and `Q`, to `5·10⁻¹⁴`, and `R`, to `2·10⁻¹⁵`.
+- **The linearised solution** of `ℓ = 2` and `3` at `r = 5`: a metric that is exactly of the
+  Bondi–Sachs form gives back its variables to `10⁻¹⁵`, `Q` and `ðR` to `2·10⁻¹⁴`. The metric
+  that is itself linear in the amplitude `a` has the errors, from the modes,
+
+  | `a` | `β` | `U` | `W` | `Q` | `R` | `∂uR` | `J` | `H` |
+  |---|---|---|---|---|---|---|---|---|
+  | 1e-2 | 7.2e-6 | 5.9e-5 | 3.7e-4 | 2.3e-4 | 1.3e-4 | 2.1e-4 | 5.2e-7 | 1.3e-6 |
+  | 1e-3 | 7.2e-8 | 5.9e-7 | 3.7e-6 | 2.3e-6 | 1.3e-6 | 2.1e-6 | 5.2e-10 | 1.3e-9 |
+  | 1e-4 | 7.2e-10 | 5.9e-9 | 3.7e-8 | 2.3e-8 | 1.3e-8 | 2.1e-8 | 5.2e-13 | 1.3e-12 |
+
+  second order in `a`, and third in `J, H, Hr` and `∂rJ`: there `J = j/√(1 − |j|²)`, `j` the
+  analytic one, which has no term of second order. The fields themselves are, over `a`,
+  `β 0.32, U 0.87, W 1.7, Q 2.2, J 1.0, H 0.81`.
+- **The modes against the provider,** the largest difference on the sphere, for the spinning,
+  boosted hole `2.3 M` off the centre of a sphere of `12 M` and for the bouncing hole:
+
+  | `ℓ_max` | 8 | 12 | 16 | 20 | 24 | 28 |
+  |---|---|---|---|---|---|---|
+  | hole, `J` | 1.4e-5 | 9.4e-8 | 8.0e-10 | 6.3e-12 | 4.2e-14 | 9.0e-16 |
+  | hole, `β` | 1.0e-4 | 1.4e-6 | 1.2e-8 | 8.8e-11 | 8.4e-13 | 7.4e-15 |
+  | hole, `Q` | 1.7e-3 | 2.2e-5 | 2.7e-7 | 3.5e-9 | 3.3e-11 | 3.4e-13 |
+  | bouncing, `Q` | 5.6e-7 | 1.0e-10 | 2.8e-14 | 3.5e-14 | 5.3e-14 | 8.4e-14 |
+
+  `Q` is the worst, being `R²` times a radial derivative of the shift.
+- **The spin weights** hold under `q^A → e^{iψ} q^A` to `4·10⁻¹⁵` in every field.
+- **A rotated metric's modes, rotated back,** are the first one's to `1.8·10⁻⁶` (`Q`:
+  `9.3·10⁻⁶`) at `ℓ_max = 12`, `1.4·10⁻¹⁰` (`5.0·10⁻⁹`) at 20 and `1.2·10⁻¹³`
+  (`3.1·10⁻¹²`) at 28.
+- **The Teukolsky wave** has `J̄ = h₊ − i h×` at the worldtube to `9·10⁻⁵ a²`, at `r = 4`,
+  and its modes other than `(2, 0)` are of second order in `J, β, U` and `W`.
+- **The cost** at one time: 10 ms from the modes at `ℓ_max = 16` to `24`, nearly all of it
+  the 40 transforms, and 1 to 2 ms from a sample. A run of `5000 M` at `M/8` takes 7 minutes.
+
+## The analytic worldtubes
+
+`test/helpers/bondi_solutions.jl`: vacuum metrics, each a SpacetimeMetrics `AbstractMetric` and
+so a provider through `analytic_provider`. They are test helpers, not part of the package, like
+the Teukolsky wave, and scripts can load them from there **(proposed)**. `bondi_exact(m, u, r, n)`
+is the closed form of `β, Q, U, W, J, ∂rU, ∂rJ, Hr`, where there is one.
+
+| metric | closed form |
+|---|---|
+| `LinearizedBondi(; amplitude, ν, m2, m3, B2, …)` | at any `(u, r)`, and `news_exact(m, u, n)` |
+| `rotating(m = KerrSchild(1); ω)` | at any `(u, r)`, for a hole without spin |
+| `gauge_wave(; mass = 0, amplitude, w, …)` | on the worldtube, `r = R` |
+| `bouncing(m = KerrSchild(1); amplitude = 2, period = 40)` | none |
+| `TeukolskyWave(; amplitude, width)` | none; `J̄` is its strain to first order |
+
+**All are vacuum solutions, checked** at a point by SpacetimeMetrics' Ricci tensor: the moving
+ones to `10⁻¹⁵`, and the linearised one with a Ricci tensor of second order in the amplitude,
+for each of its six constants alone.
+
+**The linearised solution** (Bishop 2005) is one mode with `ℓ = 2` and one with `ℓ = 3`:
+
+    J = Re(J_ℓ(r) e^{iνu}) ð²Z,  U = Re(U_ℓ e^{iνu}) ðZ,  β = Re(B_ℓ e^{iνu}) Z,  W = Re(W_ℓ e^{iνu}) Z
+
+with the real harmonics `Z_ℓm = √2 Re Yₗₘ` for `m > 0`, `√2 Im Y_ℓ|m|` for `m < 0`, B(137);
+`ðZ = √(ℓ(ℓ+1)) ₁Z` and `ð²Z = √((ℓ+2)!/(ℓ−2)!) ₂Z` make it B(136). The radial functions are
+B(139) and B(140), **with three coefficients of `W₃` corrected**, in powers of `iν`, `C = C_b`:
+
+    J₂ = (24B + 3iν C_a + (iν)³C)/36 + C_a/4r − C/12r³
+    U₂ = −(24iν B + 3(iν)²C_a + (iν)⁴C)/36 + 2B/r + C_a/2r² + iν C/3r³ + C/4r⁴
+    W₂ = (24iν B + 3(iν)²C_a + (iν)⁴C)/6 + (3iν C_a − 6B + (iν)³C)/3r
+         + (iν)²C/r² + iν C/r³ + C/2r⁴
+    J₃ = (60B + 3iν C_a + (iν)⁴C)/180 + C_a/10r − iν C/6r³ − C/4r⁴
+    U₃ = −(60iν B + 3(iν)²C_a + (iν)⁵C)/180 + 2B/r + C_a/2r² + 2(iν)²C/3r³ + 5iν C/4r⁴ + C/r⁵
+    W₃ = (60iν B + 3(iν)²C_a + (iν)⁵C)/15 + (3iν C_a − 6B + (iν)⁴C)/3r
+         + 2(iν)³C/r² + 4(iν)²C/r³ + 5iν C/r⁴ + 3C/r⁵
+
+The metric is that of the Bondi–Sachs form with these, `h_AB = K q_AB + (its trace-free part)` and
+`t = u + r`, exactly or, with `truncated = true`, to first order in the amplitude. The first has
+`R = r` on a centred sphere and gives its variables back to rounding, which tests the
+transformation; the second tests the order in the amplitude.
+
+**Its news,** `N = ∂_u h`, `h = h₊ − i h×`, of weight `−2`, in the inertial frame:
+
+    N = Σ_ℓ Re[(iν J_ℓ⁽¹⁾ − ½ℓ(ℓ+1) J_ℓ⁽⁰⁾ + 2B_ℓ) e^{iνu}] ð̄²Z
+
+    ℓ = 2: Re[iν³ C e^{iνu}] ð̄²Z/12,     ℓ = 3: −Re[ν⁴ C e^{iνu}] ð̄²Z/30
+
+`J⁽⁰⁾` and `J⁽¹⁾` the coefficients of `1` and `1/r`. It is twice the conjugate of B(138), with
+the sign of its first term corrected. The factor of two is the normalisation of M(42), and
+SpECTRE's. `B` and `C_a` drop out, and with `J⁽⁰⁾ = B = 0` it is `∂_u J̄⁽¹⁾`; both are tested.
+`J⁽⁰⁾` vanishes for `C_2b = 3C_2a/ν²` and `C_3b = −3i C_3a/ν³`, as SpECTRE has them.
+
+**The moving metrics** are `g_ab(x) = ∂_a X^μ ∂_b X^ν g_μν(X(x))`:
+
+- **bouncing,** B(148): `X = x + a sin⁴(2πt/b)`; the hole is at `x = −a sin⁴(2πt/b)`.
+- **rotating:** `Φ = φ + ωt`. In closed form `U = iω sin θ` (`U^φ = −ω`), `W = −2M/r²`, and the
+  rest zero. The base is the Kerr-Schild hole, where B(147) has Eddington–Finkelstein's.
+- **gauge wave,** B(149), B(150): `T = t + F(t − r)/r` with `F` a sine-Gaussian. On the
+  worldtube, with `E = 1 + F′(u − R)/R`: `β = ½ ln E`, `W = ((1 − 2M/R) E − 1)/R`, the rest
+  zero. The defaults of `F` are the paper's; `mass = 0` is Minkowski. It is singular at `r = 0`.
+
+The closed forms come back from the transformation, through the modes, to `6·10⁻¹⁴` or better.
+
 ## SpECTRE's CCE as a reference
 
 SpECTRE's standalone `CharacteristicExtract` can take this package's worldtubes and
@@ -881,7 +1150,7 @@ number, and points with `θ` first are found out.
 
 ### How SpECTRE forms the Bondi–Sachs data
 
-For step 4, which does the same here. `create_bondi_boundary_data` in `Cce/BoundaryData.cpp`,
+[This package's](#the-bondisachs-data-on-the-worldtube) follows the same equations. `create_bondi_boundary_data` in `Cce/BoundaryData.cpp`,
 the overload for nodal `DataVector`s, calls in this order; `Cce/BoundaryData.hpp` documents each
 with the equation of Barkett et al. (2020), and the third column is that documentation's:
 
@@ -927,6 +1196,34 @@ step that transcribes a formula adds its findings here.
 - **The W equation.** Their Eq. (60) has `½ e^{2β} (Λ_W + Λ_W)`, where the
   right-hand side has to be real and Eq. (62) has `Λ_W + Λ̄_W`. The second is
   the likely one (unverified until step 5 derives it).
+- **The β equation.** Barkett et al. (2020), Eqs. (53) and (B1), have
+  `∂_r β = +(r/8)(|∂_r J|² − (∂_r K)²)`. Moxon et al. (2020), Eqs. (52) and (53), have a minus
+  sign, and so has their `β̂⁽²⁾ = +J̄⁽¹⁾J⁽¹⁾/16`, Eq. (72b), which follows from it and should be
+  negative. Their own Eq. (B2) needs the plus. SpECTRE's code has the plus
+  (`Cce/Equations.cpp`), and its documentation in `Equations.hpp` the minus. **The plus is
+  right** **(checked)**: differenced from the null cone without the field equations, `∂_r β`
+  is `9·10⁻⁵` on the moving hole and agrees with it to `3·10⁻¹⁹`.
+- **The boundary formulas in Moxon et al. (2020),** Sec. II B, are misprinted in several places;
+  Barkett et al. (2020), whom they quote, are followed, and **(checked)** the same way.
+  Eq. (21) has `+(∂_λ K)²` for `−(∂_λ K)²`. Eq. (19b) has `g^uA`, which is zero, for `g^rA`.
+  Eq. (19c) has `W = (1 − g^rr/g^ur)/r` for `(−1 − g^rr/g^ur)/r`. The last `g^AB` of Eq. (20a)
+  lacks its `∂_λ`, and the first bracket its `q_A`. In Eqs. (20b) and (22) the term with
+  `h^AB` belongs to `g^AB`, and the one after it has the wrong sign.
+- **`∂_r̂ Û`, Moxon et al. (2020), Eq. (B2),** for step 7: the second `ð̄ω̂` in the last bracket has
+  to be `ðω̂`, by differentiating Eq. (33c). Not tested yet.
+- **`W₃` of the linearised solution.** Barkett et al. (2020), Eq. (140), have
+  `(iν C_a − 2B + ν⁴C)/3r`, `−4iν²C/r³` and `5νC/2r⁴`. The linearised W equation, their Eq. (17),
+  with their `J₃`, `U₃` and `β₃`, gives `(3iν C_a − 6B + ν⁴C)/3r`, `−4ν²C/r³` and `5iνC/r⁴`.
+  **The second are right** **(checked)**: with them the Ricci tensor is `O(a²)`, `10⁻⁸` at
+  `a = 10⁻²`; with the printed ones it is `O(a)`, `3.6·10⁻⁴` for the first and `2.3·10⁻⁴` for the
+  other two. **SpECTRE's `LinearizedBondiSachs` has the last two as printed,** in `W` and in
+  `∂_r W`, so its `(3, ±3)` mode is not a solution. (The first it leaves out, and its constants
+  make it zero.) It has not been reported to SpECTRE.
+- **The linearised news.** Barkett et al. (2020), Eq. (138), have `+ℓ(ℓ+1)/4 J_ℓ` in it. Only
+  `−ℓ(ℓ+1)/4` gives their own Eqs. (139) and (140), in which the gauge constants drop out
+  **(checked)**. Their news is of weight `+2` and half of Moxon et al.'s (2020), Eq. (42).
+- **`H`** is the derivative at fixed `r` in Barkett et al. (2020), and at fixed `y` here and in
+  SpECTRE.
 - **`Ψ₀` at scri⁺.** Moxon et al. (2020), Eq. (94b), and the arXiv version of Moxon et al.
   (2023), Eq. (B2g), have `3/4` as the coefficient of `(ðu′)² Ψ₂` in `Ψ₀′`. SpECTRE has `3/2`
   and says that the papers are wrong, by the BMS transformations of Boyle (2016), Eqs. (17a–e)
@@ -960,7 +1257,7 @@ same name is regular at the origin and has another profile.
 
 `test/runtests.jl` runs every file of its list, or the files named as
 arguments; it has no tiers and does not use TreeAMR's shared test code
-**(proposed)**. The suite takes about two minutes, 90 s of them to compile
+**(proposed)**. The suite takes two and a half minutes, 90 s of them to compile
 SpacetimeMetrics' second derivatives and its Riemann tensor. The tests hide the
 metric's type from both behind `test/helpers/opaque.jl`, so that they compile once
 and not for each type of metric.
@@ -980,6 +1277,11 @@ and not for each type of metric.
 - **`radiation_tests`:** the mode sums and the running integrals.
 - **`spectre_tests`:** SpECTRE's points, the evaluation at them, the format, the values, and
   the scripts on files in SpECTRE's layout. It takes 12 s alone.
+
+- **`bondi_tests`:** the Bondi–Sachs data against closed forms and against the null cone, the
+  spin weights, a rotated sphere, the modes against the provider, the analytic worldtubes'
+  vacuum equations and news. It adds 20 s
+  to the suite, and takes 80 s alone, 50 of them to compile the Ricci tensor.
 
 SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 
@@ -1016,6 +1318,9 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
   the wave moves to SpacetimeMetrics. The scripts load it from there **(proposed)**.
 - **SpECTRE has not read a file of this package.** The order of a row above all rests on
   reading its source, against its tutorial.
+- **The Bondi–Sachs data are formed on the sphere's own grid,** without dealiasing. A worldtube
+  whose `ℓ_max` just resolves the metric has `Q` two digits worse than `g_ab`; `lmax` helps
+  against the products and not against modes the file does not have.
 - **`Ψ₄` cannot be formed from a worldtube file,** which has no `∂_r² g`. It is
   computed where the provider is.
 - **`Ψ₄` at finite radius has the errors of its tetrad and its radius,** `O(M/R)`:
@@ -1042,6 +1347,11 @@ pages, unless marked.
   Bondi–Sachs framework, and implications for boundary conditions in numerical
   simulations", Class. Quantum Grav. 22, 2393 (2005),
   [arXiv:gr-qc/0412006](https://arxiv.org/abs/gr-qc/0412006).
+- N. T. Bishop, R. Gómez, L. Lehner, B. Szilágyi, J. Winicour, R. A. Isaacson,
+  "Cauchy-characteristic matching" in "Black Holes, Gravitational Radiation and the
+  Universe", eds. B. R. Iyer, B. Bhawal, 383 (1998),
+  [arXiv:gr-qc/9801070](https://arxiv.org/abs/gr-qc/9801070). The origin of the worldtube
+  transformation; not consulted, and the entry is from the bibliography of Moxon et al. (2020).
 - C. Reisswig, N. T. Bishop, D. Pollney, B. Szilágyi, "Characteristic
   extraction in numerical relativity: binary black hole merger waveforms at
   null infinity", Class. Quantum Grav. 27, 075014 (2010),

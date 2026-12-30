@@ -17,7 +17,8 @@ using TreeWaveExtract
               :worldtube_modes, :WorldtubeFile, :WorldtubeSeries, :open_worldtube,
               :read_worldtube, :psi4, :Psi4Modes, :psi4_modes, :ADMIntegrals,
               :adm_integrals, :RadiatedIntegrals, :radiated_flux, :SpectreFile,
-              :open_spectre, :write_spectre, :spectre_points, :spectre_filename]
+              :open_spectre, :write_spectre, :spectre_points, :spectre_filename,
+              :BONDI_QUANTITIES, :BondiWorldtube, :bondi_worldtube, :bondi_modes]
     @test issetequal(names(TreeWaveExtract), public)
     @test all(name -> isdefined(TreeWaveExtract, name), public)
 end

@@ -86,6 +86,12 @@ julia --project=test scripts/compare_strain.jl DATA/R0100/CharacteristicExtractR
   solves them only approximately it is off by half the Ricci tensor.
 - **`radial_triad`'s `e_r` is not the sphere's unit normal** (`CODE.md`, "The tetrad
   and `Ψ₄`").
+- **`H` is `∂_u J` at fixed `y`;** `Hr` is the one at fixed Bondi radius, which the papers
+  and the linearised solution's closed form mean.
+- **`∂_r β = +(r/8)(…)`:** Moxon et al. (2020), Eqs. (52), (53) and (72b), have the wrong
+  sign (`CODE.md`, "Where the papers disagree").
+- **Take the linearised solution from `test/helpers/bondi_solutions.jl`,** not from the
+  paper or SpECTRE, whose `W₃` is misprinted.
 - **SpacetimeMetrics' `boost(m, v)` moves the hole at `−v`.**
 - **Wrap a metric in `OpaqueMetric`** (`test/helpers/opaque.jl`) before asking for
   its second derivatives or its Riemann tensor in a test: 80 s of compiling
