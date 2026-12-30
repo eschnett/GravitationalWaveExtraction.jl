@@ -9,7 +9,7 @@ using Test
 const TEST_FILES = ["package_tests", "conventions_tests", "sample_tests",
                     "modes_tests", "file_tests", "psi4_tests", "adm_tests",
                     "radiation_tests", "spectre_tests",
-                    "bondi_tests", "cone_tests"]
+                    "bondi_tests", "cone_tests", "hypersurface_tests"]
 
 const UNKNOWN = setdiff(ARGS, TEST_FILES)
 isempty(UNKNOWN) || throw(ArgumentError(

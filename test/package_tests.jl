@@ -19,7 +19,7 @@ using TreeWaveExtract
               :adm_integrals, :RadiatedIntegrals, :radiated_flux, :SpectreFile,
               :open_spectre, :write_spectre, :spectre_points, :spectre_filename,
               :BONDI_QUANTITIES, :BondiWorldtube, :bondi_worldtube, :bondi_modes,
-              :NullCone, :ConeFilter, :filter_cone]
+              :NullCone, :ConeFilter, :ConeFields, :solve_cone, :filter_cone]
     @test issetequal(names(TreeWaveExtract), public)
     @test all(name -> isdefined(TreeWaveExtract, name), public)
 end

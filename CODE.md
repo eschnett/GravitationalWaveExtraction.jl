@@ -1,12 +1,13 @@
 # TreeWaveExtract — Design
 
-**Status.** Steps 0 to 4 of `PLAN.md`: the conventions, [the worldtube
+**Status.** Steps 0 to 5 of `PLAN.md`: the conventions, [the worldtube
 data](#the-worldtube-data) and [`Ψ₄` at finite radius](#ψ₄-at-finite-radius),
 the first two of the three layers under [The design](#the-design); [the worldtube
 files for SpECTRE](#spectres-cce-as-a-reference), on which SpECTRE itself has not run;
 and of the third layer its boundary, [the Bondi–Sachs data on the
-worldtube](#the-bondisachs-data-on-the-worldtube). The characteristic evolution and the
-extraction at scri⁺ are planned, not built; `PLAN.md` says which step builds what, and
+worldtube](#the-bondisachs-data-on-the-worldtube), and [the hypersurface equations on a
+null cone](#the-null-cone). The evolution in retarded time and the extraction at scri⁺ are
+planned, not built; `PLAN.md` says which step builds what, and
 `HISTORY.md` who decided it and when.
 
 **Contents**
@@ -43,6 +44,15 @@ extraction at scri⁺ are planned, not built; `PLAN.md` says which step builds w
   - [The Bondi–Sachs quantities](#the-bondisachs-quantities)
   - [What the hierarchy needs](#what-the-hierarchy-needs)
   - [What was measured](#what-was-measured)
+- [The null cone](#the-null-cone)
+  - [The null cone's grid](#the-null-cones-grid)
+  - [The radial solvers](#the-radial-solvers)
+  - [The angular derivatives](#the-angular-derivatives)
+  - [The filter](#the-filter)
+  - [The hierarchy](#the-hierarchy)
+  - [At scri⁺](#at-scri)
+  - [The reference on the null cone](#the-reference-on-the-null-cone)
+  - [What was measured of the hierarchy](#what-was-measured-of-the-hierarchy)
 - [The analytic worldtubes](#the-analytic-worldtubes)
 - [SpECTRE's CCE as a reference](#spectres-cce-as-a-reference)
   - [SpECTRE's worldtube file](#spectres-worldtube-file)
@@ -844,9 +854,8 @@ The hypersurface equations of Moxon et al. (2020) in `y`, each integrated from `
 | M(62) | `(1 − y) ∂_y W + 2W` | `W` | `R`, `ðR/R` |
 | M(65), M(66) | `(1 − y) ∂_y H + H + …` | `H`, at fixed `y` | `R`, `ðR/R`, `∂_u R/R` |
 
-- **Step 5 needs `β, Q, U, W, H` and `R, ∂_u R, ðR`,** and no radial derivative. M(65) is for
-  the `H` of this package, at fixed `y`. An `ð` at fixed `r` applied twice needs `ððR` and
-  `ðð̄R` too, by M(46c); they come from `R`'s modes.
+- **The hierarchy takes `β, Q, U, W, H` and `R, ∂_u R`,** and no radial derivative; it forms
+  `ðR` itself ([below](#the-hierarchy)). M(65) is for the `H` of this package, at fixed `y`.
 - **Step 6 needs `J` and `∂_r J`** for the first cone.
 - **Step 7 needs `∂_r U` too:** the `Q` of the partially flat gauge, M(B1), is made from it by
   M(B2). `H` there, M(B3), takes `H`, `J` and `∂_u R` from here and `∂_r J` from the volume.
@@ -903,6 +912,287 @@ In `bondi_tests`. "The modes" is the production path.
 `scripts/compare_bondi.jl WORLDTUBE BONDI` compares this, quantity by quantity, with the
 `BondiCceRXXXX.h5` that SpECTRE's `PreprocessCceWorldtube` leaves. **It has not been run on a
 file of SpECTRE's,** only on one made here in its layout.
+
+## The null cone
+
+Given `J` on an outgoing null cone and the Bondi–Sachs data at its worldtube, the vacuum
+equations determine the other variables on the cone, by radial integrations in the order
+`β → Q → U → W → H`. "M" are the equations of Moxon et al. (2020), arXiv:2007.01339v2, "B"
+those of Barkett et al. (2020), arXiv:1910.09677v2, and "M23" those of Moxon et al. (2023),
+arXiv:2110.08635v1. The code is `src/cone.jl`, the grid and its linear algebra, and
+`src/hypersurface.jl`, the equations.
+
+    NullCone(lmax, nradial; filter)                  the grid
+    solve_cone(cone, J, b::BondiWorldtube)           a `ConeFields`: β, Q, U, W, J, H
+    solve_cone(cone, J; R, ∂uR, β, Q, U, W, H)       the same from the values themselves
+    filter_cone(cone, f, s)                          a field of spin s, filtered
+
+`solve_cone` does not know the gauge **(proposed)**. It takes matrices over the worldtube's
+points, and any Bondi-like coordinates will do in which `J` is given too. Inside, it is two
+stages: `solve_βQU` needs `R, β, Q, U`, and `solve_WH` the result and `∂uR, W, H`. **Between
+them `U` may be changed by a function of the angles,** as the partially flat gauge does, whose
+`∂_u R`, `W` and `H` at the worldtube are only known once `U` at scri⁺ is; `solve_WH` forms
+everything that depends on `U` itself, and `∂_y U` from M(59).
+
+### The null cone's grid
+
+A field is an array over `θ`, `φ` and `y`: the values on an `EquiangularGrid(ℓ_max)` at each
+of `n ≥ 4` points in `y = 1 − 2R/r`, from the worldtube, `y = −1`, to scri⁺, `y = 1`, both
+of which are points.
+
+**The points are Legendre–Gauss–Lobatto's** **(proposed)**, as SpECTRE's (M23, Sec. III B), so
+that a volume can be compared with SpECTRE's node by node. Barkett et al. (2020) have
+Chebyshev's; the two were not compared by measurement. They are the eigenvalues of the
+recurrence matrix of the Jacobi polynomials `P^{(1,1)}`. The operators are dense `n × n`
+matrices, made once:
+
+- **`∂_y`** is that of the interpolating polynomial, by the barycentric formula, with a
+  diagonal that makes the derivative of a constant zero. `∂_y²` is it twice.
+- **`∫_{−1}^y`** is exact for polynomials to degree `n − 1`, by
+  `∫ P_k = (P_{k+1} − P_{k−1})/(2k + 1)`, M23(32).
+
+### The radial solvers
+
+Three forms, M(48), M(49) and M(50):
+
+| form | for | solution |
+|---|---|---|
+| `∂_y f = S` | `β`, `U` | the matrix of `∫_{−1}^y`, plus the boundary value |
+| `(1 − y) ∂_y f + 2f = S` | `Q`, `W` | the inverse of the collocation matrix, made once |
+| `(1 − y) ∂_y f + f + (1 − y) J (ℒ f + ℒ̄ f̄) = S` | `H` | a real `n × n` system at each angle |
+
+- **The boundary value** at `y = −1` stands in the place of the equation there, which is not
+  imposed.
+- **At `y = 1` nothing is imposed.** The equation itself is `2f = S` there, or `f = S` for
+  `H`, since every function on the grid is a polynomial and `(1 − y) ∂_y f` vanishes. It is one
+  of the collocated equations. The homogeneous solutions `(1 − y)²` and `1 − y` are what the
+  boundary value fixes.
+- **Each is exact** where the solution is a polynomial of degree `n − 1`, whatever `J` and
+  `ℒ`. SpECTRE solves the second form by the modes, M23(40), and adds `(1 − y)²`; that differs
+  from this by the truncation.
+- **Regularity** is a condition on `S`, not on the solver. If `S` has a part `(1 − y)²` in the
+  second form, or `1 − y` in the third, beyond what the regularity conditions M(69) and M(71)
+  allow, the solution has a term `(1 − y)² ln(1 − y)` or `(1 − y) ln(1 − y)`. Then the error
+  falls as a power of `n` and nothing blows up: for `S = (1 − y)²` it is
+  `3.4·10⁻³, 1.9·10⁻⁴, 1.1·10⁻⁵` at `n = 8, 16, 32`.
+
+**The system for `H`** has the unknown `g = 2 Re(ℒ f)`, one real number at each point
+**(proposed)**. With `P` the solution operator of `(1 − y) ∂_y f + f`,
+
+    f = P [S − (1 − y) J g],     g + 2 Re(ℒ P [(1 − y) J g]) = 2 Re(ℒ P S)
+
+This is the same discrete solution as the system of size `2n` for the real and the imaginary
+part, M(51), in a system of half the size; the tests compare the two.
+
+### The angular derivatives
+
+The equations have `ð` at fixed `r`, and the grid has it at fixed `y`. By M(46c), and with
+`ϵ = ðR/R`,
+
+    ð|_r f = ð|_y f − (1 − y) ϵ ∂_y f,     ð̄|_r f = ð̄|_y f − (1 − y) ϵ̄ ∂_y f
+
+- **Below, `ð` is at fixed `r`,** and `ð∂_y f` is `ð` at fixed `r` of the field `∂_y f`. A
+  second derivative is the first one applied twice, so that `ððR` is not needed.
+- **`ð|_y` commutes with `∂_y`,** which gives `ð∂_y f` without another transform.
+- **No spin beyond 2 appears** if `ðJ` and `ð∂_y J` stand only in products, by the product rule:
+  `C̄ ðJ = ð(J C̄) − J ðC̄` and `Ū ð∂_y J = ð(Ū ∂_y J) − ∂_y J ðŪ`.
+- **All go through `transform` and `evaluate`,** one sphere after another, and products are
+  formed at the points, without dealiasing.
+
+### The filter
+
+`ConeFilter(lmax; α, halfpower)` drops the modes with `ℓ > lmax`, and multiplies the `k`-th
+Legendre coefficient along each ray, `k = 0 … n − 1`, by
+
+    exp(−α (k/(n − 1))^{2p}),     p = halfpower
+
+- **`solve_cone` filters `H`, after it is solved for, and nothing else** **(proposed)**, as
+  SpECTRE (`Cce/Components/CharacteristicEvolution.hpp`). `J` is then the sum of filtered
+  fields. `β, Q, U, W` come from it afresh at each time and are not filtered. Barkett et al.
+  (2020), Sec. IV D, filter all six.
+- **The defaults** are `lmax = ℓ_max − 2`, `α = 35`, `p = 64`, those of SpECTRE's example input
+  for `LMax = 20`: they remove the last radial coefficient and hardly touch another. `α = 108`,
+  `p = 8` is Barkett et al.'s, who also drop the two highest `ℓ`.
+- **The filter does not keep the boundary value** of `H`. It changes it by what it removes,
+  `2·10⁻¹⁰` on the hole of the table below at 12 points, and `6·10⁻⁸` with Barkett et al.'s.
+- **Moxon et al. (2023) have no filter in the paper,** only in the code.
+- `filter = nothing` turns it off; the comparisons below are made so.
+
+### The hierarchy
+
+In the numerical coordinates, `z = 1 − y`, `K = √(1 + JJ̄)`, and `(JJ̄)′ = ∂_y (JJ̄) = 2 Re(J̄ ∂_y J)`.
+
+**`β`,** M(53) **with the sign of B(53):**
+
+    ∂_y β = +(z/8) [∂_y J ∂_y J̄ − ((JJ̄)′)²/4K²]
+
+**`Q`,** M(56) and M(57):
+
+    z ∂_y Q + 2Q = −4 ðβ − z [2Λ + 2 Λ̄ J/K − 2 ð∂_y β − 2ϵ ∂_y β + (ð̄∂_y J + ϵ̄ ∂_y J)/K]
+    4Λ = −ð(J̄ ∂_y J) + J ð∂_y J̄ − ðJ̄ ∂_y J + ð(JJ̄) (JJ̄)′/2K² + ϵ (J ∂_y J̄ − J̄ ∂_y J)
+
+**`U`,** M(59):
+
+    ∂_y U = (e^{2β}/2R) (K Q − J Q̄)
+
+**`W`,** M(62) and M(61), whose real part is all that enters:
+
+    z ∂_y W + 2W = 2 Re ð̄U + z [½ Re(ð̄∂_y U + ϵ̄ ∂_y U) + (e^{2β} Re Λ_W − 1)/2R]
+    Λ_W = ðβ ðJ̄ + ½ ð̄ð̄J + J [(ð̄β)² + ð̄ð̄β] + |ð(JJ̄)|²/8K³ + (1 + K²)/2K − ð̄ð(JJ̄)/8K
+          − ð(JJ̄) ð̄β/2K − |ð̄J|²/4K − J̄ ðð̄J/4K − K (ð̄ðβ + |ðβ|²) + ¼ (J Q̄² − K QQ̄)
+
+M(61) has `−ðβ ðJ̄ + 2 ð̄β ð̄J` for the first term, with the same real part.
+
+**`H`,** M(65)–M(67) and M(64), **corrected in three places:**
+
+    z ∂_y H + H + z J (ℒ H + ℒ̄ H̄) = S^P + z S^R,     ℒ = ½ [−∂_y J̄ + J̄ (JJ̄)′/2K²]
+
+    S^P = −½ [ð(J Ū) + ð̄(J U) + 2 J ðŪ] + 2 W J − K ðU
+    S^R = 2 J Re 𝓑 + (z/2) V ∂_y² J − ½ (U ð̄∂_y J + Ū ð∂_y J) + J² ∂_y J̄ [𝒟/4 + J̄ ðU/2K]
+          + ½ ∂_y J [−Re ð̄U − 2 Re(U ϵ̄) + W + z ∂_y W − J̄ ðU/K + K J ð̄Ū − ½ (K² + 1) 𝒟]
+          + (e^{2β}/2R) [J/2K³ + ½ K ð̄J C + C̄ J² ðJ̄/2K − 2 J Re 𝓐 + ðC − C̄ ðJ/2K + C²]
+
+    V = W + z/2R + 2 ∂_u R/R,     C = ðβ − ½ Q,     𝒟 = ðŪ − ð̄U
+    2𝓑 = 1/2R + ∂_y W − 4 V ∂_y β − J̄ ðU (JJ̄)′/2K
+          + ½ U [ð̄J ∂_y J̄ + ð̄(J̄ ∂_y J) − J̄ ð̄∂_y J − ð̄(JJ̄) (JJ̄)′/2K²]
+    𝓐 = ¼ ððJ̄ − [ðð̄(JJ̄) − 2 J̄ ðð̄J]/16K³ − (J̄ ðð̄J − 3)/4K
+          + ½ ðJ̄ [C + J ð̄(JJ̄)/4K³ − ð̄J (1 + 2JJ̄)/4K³]
+
+- **M(67) has `+1` for the `−4` in front of `V ∂_y β`;** the sign goes with that of their `β`
+  equation, the factor does not.
+- **M(66c) has `J̄ ðU` for `J̄ ðU/K`** in the coefficient of `½ ∂_y J`.
+- **M(66c) has a further `−ðŪ ∂_y J`** in that coefficient, which does not belong there: it is
+  in `−Re ð̄U − ½ 𝒟` already.
+
+SpECTRE's code, `Cce/Equations.cpp`, has all three as here, and the plus in `β`. **How each was
+decided** is [below](#what-was-measured-of-the-hierarchy).
+
+### At scri⁺
+
+**All of `β, Q, U, W, J, H` are finite at `y = 1`,** the last sphere of the arrays, in any
+Bondi-like gauge in which `J` is regular. The code relies on it, and only on it: no factor of
+`r` is divided out, and `r` itself is not formed. By the equations at `z = 0`, where `ð` at
+fixed `r` and at fixed `y` agree,
+
+    Q = −2 ðβ,     W = Re ð̄U,     H = S^P
+
+to rounding, as the discrete solution has it too. `β` and `U` are what the integrals give.
+
+- **In the partially flat gauge,** `J = U = 0` at scri⁺, so that `W` and `H` vanish there, and
+  `β` and `Q` do not, M(72)–M(77).
+- **A coefficient of `1/r`** is a derivative at `y = 1`: with `f = f⁽⁰⁾ + f⁽¹⁾/r + …`,
+  `f⁽¹⁾ = −2R ∂_y f` and `f⁽²⁾ = 2R² ∂_y² f`. These are finite, and lose digits as `n²` and `n⁴`.
+- **`J` with a part that breaks the regularity conditions** gives logarithms. In the partially
+  flat gauge a `1/r²` part of `J` is one, M(74). In the gauge of a worldtube, where `U` and `J`
+  do not vanish at scri⁺, even `J = A z + B z³` does: on the data of the hole of the table
+  below the last Legendre coefficient of `H` falls from `3·10⁻⁹` at 12 points to `3·10⁻¹⁰` at
+  32 only, where `H` is `0.03`; on those of the bouncing hole it is `10⁻¹³`.
+
+### The reference on the null cone
+
+`test/helpers/cone_volume.jl` has the variables on the whole cone, scri⁺ included, for any
+metric and any worldtube, from the null rays: it follows the rays, takes the metric's
+components in the coordinates `(u, λ, x^A)` they carry, and transforms `λ` to `r`. **It uses
+no field equation,** and no formula of `src/bondi.jl` or `src/hypersurface.jl`; it shares `ð`
+and the transforms with them.
+
+- **The rays** are geodesics of the metric in Cartesian coordinates, integrated by
+  extrapolation of order 12 in `ln(1 + λ/a)`. They start along the outgoing null normal of a
+  closed surface `X(u, n)`, with `g(ℓ, ∂_u X) = −1`.
+- **The derivatives:** `ð` of the four Cartesian components, which have spin 0; `∂_u` by central
+  differences of eighth order between nine cones; `∂_λ` spectrally on Gauss–Radau points
+  in `s`, `λ = a (1 + s)/(1 − s)`, which leave out scri⁺. The regular combinations are then
+  evaluated there: the interpolant in `s` reaches it.
+- **The worldtube need not be a sphere,** so flat space will do: on the cones of a moving, wavy
+  ellipsoid (`wavy_surface`) `J` is up to `0.3` and nothing vanishes. A metric in moving
+  coordinates is followed in those in which it is at rest.
+- **Its own error** is rounding far out, of some `10⁻⁹` in `Q` and `W` and `10⁻¹⁰` or less in the
+  others. Where there is a closed form, a metric exactly of the Bondi–Sachs form, it agrees
+  with it to `4·10⁻¹¹` in `J`, `5·10⁻¹⁰` in `H` and `W` and `2·10⁻⁹` in `Q`; at the worldtube
+  of the two holes, with the package's data there.
+- `null_cone_bondi` differences in `BigFloat` at a point of the worldtube, and is not extended
+  into the volume **(proposed)**: `J` is needed at every point of the cone.
+
+### What was measured of the hierarchy
+
+In `cone_tests` and `hypersurface_tests`, and the tables by `scripts/check_cone.jl`.
+
+**The radial solvers alone** are exact on polynomials to `10⁻¹³`, and converge on
+`e^{iky}/(3.5 + y)`, `k ≤ 1.5`:
+
+| `n` | 6 | 10 | 14 | 18 |
+|---|---|---|---|---|
+| `∂_y f = S` | 3.3e-5 | 1.5e-9 | 5.7e-13 | 4e-16 |
+| `(1 − y) ∂_y f + 2f = S` | 6.3e-4 | 3.6e-8 | 2.0e-11 | 1.1e-14 |
+| `H`'s form | 8.4e-4 | 4.4e-8 | 2.3e-11 | 1.2e-14 |
+
+**Against the null cone:** the largest error on the cone, with `J` and the boundary values from
+the reference at `ℓ_max = 32`. The largest `|J|` is 0.30, 0.13 and 0.005.
+
+| case | `ℓ_max` | `n` | `β` | `Q` | `U` | `W` | `H` |
+|---|---|---|---|---|---|---|---|
+| flat space, wavy surface | 8 | 16 | 9.2e-6 | 7.7e-5 | 5.3e-5 | 6.9e-4 | 3.3e-4 |
+| | 16 | 16 | 1.0e-8 | 3.3e-7 | 1.2e-7 | 2.4e-6 | 7.2e-7 |
+| | 24 | 16 | 7.7e-12 | 7.2e-10 | 1.8e-10 | 5.0e-9 | 8.9e-10 |
+| | 32 | 16 | 2.6e-12 | 1.8e-10 | 9.5e-12 | 2.7e-10 | 2.3e-10 |
+| | 32 | 6 | 9.4e-10 | 1.9e-7 | 1.6e-8 | 2.0e-6 | 2.3e-7 |
+| | 32 | 8 | 3.0e-12 | 5.9e-10 | 4.2e-11 | 1.5e-9 | 3.7e-10 |
+| spinning, boosted hole, `12 M` | 8 | 16 | 2.0e-5 | 8.5e-5 | 4.9e-5 | 3.2e-4 | 1.8e-4 |
+| | 16 | 16 | 6.2e-8 | 7.5e-7 | 1.5e-7 | 2.6e-6 | 1.7e-6 |
+| | 24 | 16 | 1.3e-10 | 4.8e-9 | 5.6e-10 | 1.3e-8 | 7.4e-9 |
+| | 32 | 16 | 2.6e-12 | 5.2e-10 | 4.3e-12 | 1.0e-10 | 1.0e-10 |
+| | 32 | 6 | 1.3e-7 | 5.6e-5 | 1.4e-6 | 2.2e-5 | 1.1e-5 |
+| | 32 | 8 | 2.9e-9 | 1.3e-6 | 3.1e-8 | 6.3e-7 | 2.5e-7 |
+| | 32 | 12 | 3.3e-12 | 7.5e-10 | 1.6e-11 | 2.9e-10 | 2.2e-10 |
+| bouncing hole, `15 M` | 8 | 16 | 2.0e-10 | 1.5e-9 | 2.3e-6 | 1.5e-5 | 9.8e-6 |
+| | 16 | 16 | 6.9e-13 | 5.8e-10 | 9.7e-11 | 1.9e-9 | 7.8e-10 |
+| | 20 | 16 | 1.3e-12 | 6.4e-10 | 3.2e-12 | 1.1e-9 | 2.2e-11 |
+| | 32 | 6 | 2.1e-11 | 2.0e-8 | 6.4e-10 | 4.7e-8 | 1.3e-8 |
+
+The last digits are the reference's. Twelve radial points hold these solutions, and `ℓ_max`
+is what limits: a factor of about 20 to 100 for every four degrees.
+
+- **Every term of the equations counts.** Each of 57 changes that leave out or simplify one
+  term leaves an error of `5·10⁻⁷` to `3·10⁻²` in flat space at `ℓ_max = 24`, where that of the full equations is
+  `6·10⁻⁹` in `W` and `1.4·10⁻⁹` in `H`. So does each misprint:
+
+  | as printed | error of | flat space | spinning hole | bouncing hole |
+  |---|---|---|---|---|
+  | (nothing) | `H` | 1.4e-9 | 5.7e-9 | 1.2e-10 |
+  | M(53), the sign of `β` | `β` | 2.2e-2 | 2.5e-3 | 2.3e-6 |
+  | M(67), `+V ∂_y β` | `H` | 4.1e-4 | 3.2e-6 | 1.9e-10 |
+  | M(66c), `J̄ ðU` | `H` | 6.6e-6 | 7.7e-8 | 1.2e-10 |
+  | M(66c), `−ðŪ ∂_y J` | `H` | 2.0e-3 | 5.7e-5 | 2.1e-8 |
+
+  The bouncing hole does not see two of them, because its `J` is small.
+- **Appendix B of Barkett et al. (2020),** another derivation of the same equations, was
+  evaluated on the reference in flat space at `ℓ_max = 24`: B(B1)–B(B6) with B(B7)–B(B13) hold
+  as printed, to the truncation, `10⁻⁹` in `Q` and `4·10⁻⁸` in `H`. Their `ð` of a `ρ`
+  derivative has to be read as `∂_ρ r` times `ð` of the `r` derivative.
+- **The linearised solution,** on a sphere of radius 5 and on a worldtube
+  `R = 5 (1 + 0.2 (n_x n_z + n_y/2))` that moves: what is left is of second order in the
+  amplitude `a`, in every variable, to 2 % over `a = 10⁻², 10⁻³, 10⁻⁴`. It is
+  `β 0.0043, Q 0.18, U 0.013, W 0.086, H 0.34` times `a²` on the second. At `a = 10⁻⁷` the
+  error over `a` falls with `ℓ_max = 6, 9, 12` as `8·10⁻⁵, 3·10⁻⁶, 6·10⁻⁸` in `H`, down to that
+  second order, `3·10⁻⁸`. Six radial points hold it.
+- **Schwarzschild** has `H = 0` to `10⁻¹⁴` from the worldtube's data at `15 M`, and exactly from
+  exact ones, on a worldtube of any shape; `W = −2M/r²` to `6·10⁻¹⁵` and `6·10⁻¹⁷`. The rotating
+  hole keeps its closed form to `10⁻¹²`.
+- **Noise in `J`** of size `δ` at every point makes errors of up to `30δ` in `Q`, `12δ` in `W` and
+  `15δ` in `H`, at `ℓ_max = 24` and 12 to 20 points.
+- **The cost** of one `solve_cone`, at one thread on an M3 Pro that other work was running on,
+  the best of 20, with the default filter:
+
+  | `ℓ_max` | `n = 12` | `n = 16` | `n = 20` |
+  |---|---|---|---|
+  | 16 | 96 ms | 133 ms | 160 ms |
+  | 20 | 75–112 ms | 150 ms | 203 ms |
+  | 24 | 88 ms | 127 ms | 175 ms |
+
+  About 70 % of it are the transforms, 13 there and 18 back for each sphere at 0.15 to
+  0.25 ms. They take turns whatever the threads. `H`'s systems take 1 to 3 ms, and the algebra at
+  the points the rest, with 24 to 80 MB of allocations. By the numbers of the plan, four solves
+  a step of `M/4`, a run of `5000 M` at `ℓ_max = 20` and `n = 16` takes 3.3 hours (an estimate).
 
 ## The analytic worldtubes
 
@@ -1200,7 +1490,18 @@ step that transcribes a formula adds its findings here.
   and (25) give `r/2`. Eq. (42), with `H̄⁽¹⁾`, agrees with (24) and is followed.
 - **The W equation.** Their Eq. (60) has `½ e^{2β} (Λ_W + Λ_W)`, where the
   right-hand side has to be real and Eq. (62) has `Λ_W + Λ̄_W`. The second is
-  the likely one (unverified until step 5 derives it).
+  followed **(checked** on the null cone**)**.
+- **The H equation in `y`,** Moxon et al. (2020), Eqs. (66c) and (67), has three misprints: the
+  factor of `V ∂_y β`, a missing `1/K`, and a term twice. They are listed [with the
+  equation](#the-hierarchy), and what each does is [measured](#what-was-measured-of-the-hierarchy).
+  SpECTRE's code has none of them.
+- **The H equation in `r`,** Eqs. (63) and (64), which this package does not use, differs from
+  Eq. (66c) in the bracket with `e^{2β}`: it lacks `J/2K³`, and `−J ðC̄/K` is left over where
+  the terms with `ðC̄` have to cancel. Transcribed to `y`, the two leave errors of `4.5·10⁻³`
+  and `7·10⁻³` in `H` in flat space. And Eq. (64b) has `+2 ∂_r β (rW + 1)` for
+  `−2 ∂_r β (rW + 1)`, with the sign of their `β` equation.
+- **The `Q`, `U` and `W` equations in `y`,** Eqs. (56), (57), (59), (61) and (62), are right as
+  printed, and so is Appendix B of Barkett et al. (2020), all **(checked)** the same way.
 - **The β equation.** Barkett et al. (2020), Eqs. (53) and (B1), have
   `∂_r β = +(r/8)(|∂_r J|² − (∂_r K)²)`. Moxon et al. (2020), Eqs. (52) and (53), have a minus
   sign, and so has their `β̂⁽²⁾ = +J̄⁽¹⁾J⁽¹⁾/16`, Eq. (72b), which follows from it and should be
@@ -1262,7 +1563,7 @@ same name is regular at the origin and has another profile.
 
 `test/runtests.jl` runs every file of its list, or the files named as
 arguments; it has no tiers and does not use TreeAMR's shared test code
-**(proposed)**. The suite takes two and a half minutes, 90 s of them to compile
+**(proposed)**. The suite takes three and a quarter minutes, 90 s of them to compile
 SpacetimeMetrics' second derivatives and its Riemann tensor. The tests hide the
 metric's type from both behind `test/helpers/opaque.jl`, so that they compile once
 and not for each type of metric.
@@ -1283,6 +1584,10 @@ and not for each type of metric.
 - **`spectre_tests`:** SpECTRE's points, the evaluation at them, the format, the values, and
   the scripts on files in SpECTRE's layout. It takes 12 s alone.
 
+- **`cone_tests`:** the radial matrices and solvers on manufactured data, `ð` at fixed `r`, the
+  filter.
+- **`hypersurface_tests`:** the hierarchy on Schwarzschild, the rotating hole and the linearised
+  solution, and against the null cone. It takes a minute alone.
 - **`bondi_tests`:** the Bondi–Sachs data against closed forms and against the null cone, the
   spin weights, a rotated sphere, the modes against the provider, the analytic worldtubes'
   vacuum equations and news, and the script on a file in SpECTRE's layout. It adds 20 s
@@ -1326,6 +1631,10 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 - **The Bondi–Sachs data are formed on the sphere's own grid,** without dealiasing. A worldtube
   whose `ℓ_max` just resolves the metric has `Q` two digits worse than `g_ab`; `lmax` helps
   against the products and not against modes the file does not have.
+- **The hierarchy does not dealias.** Products are formed on the cone's own grid; the filter is
+  the only remedy, and whether it is enough for a stable evolution is step 6's to find.
+- **`solve_cone` does not check** that `J` at `y = −1` is the worldtube's, nor that it is regular
+  at scri⁺.
 - **`Ψ₄` cannot be formed from a worldtube file,** which has no `∂_r² g`. It is
   computed where the provider is.
 - **`Ψ₄` at finite radius has the errors of its tetrad and its radius,** `O(M/R)`:
