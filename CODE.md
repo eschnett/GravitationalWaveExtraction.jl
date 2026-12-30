@@ -1,12 +1,13 @@
 # TreeWaveExtract — Design
 
-**Status.** Steps 0 to 5 of `PLAN.md`: the conventions, [the worldtube
+**Status.** Steps 0 to 6 of `PLAN.md`: the conventions, [the worldtube
 data](#the-worldtube-data) and [`Ψ₄` at finite radius](#ψ₄-at-finite-radius),
 the first two of the three layers under [The design](#the-design); [the worldtube
 files for SpECTRE](#spectres-cce-as-a-reference), on which SpECTRE itself has not run;
 and of the third layer its boundary, [the Bondi–Sachs data on the
-worldtube](#the-bondisachs-data-on-the-worldtube), and [the hypersurface equations on a
-null cone](#the-null-cone). The evolution in retarded time and the extraction at scri⁺ are
+worldtube](#the-bondisachs-data-on-the-worldtube), [the hypersurface equations on a
+null cone](#the-null-cone) and [the evolution from cone to
+cone](#the-evolution-in-retarded-time). The extraction at scri⁺ is
 planned, not built; `PLAN.md` says which step builds what, and
 `HISTORY.md` who decided it and when.
 
@@ -53,6 +54,14 @@ planned, not built; `PLAN.md` says which step builds what, and
   - [At scri⁺](#at-scri)
   - [The reference on the null cone](#the-reference-on-the-null-cone)
   - [What was measured of the hierarchy](#what-was-measured-of-the-hierarchy)
+- [The evolution in retarded time](#the-evolution-in-retarded-time)
+  - [The step](#the-step)
+  - [The data on the first cone](#the-data-on-the-first-cone)
+  - [`J` at the worldtube](#j-at-the-worldtube)
+  - [The sources](#the-sources)
+  - [What a gauge can change](#what-a-gauge-can-change)
+  - [The checkpoint](#the-checkpoint)
+  - [What was measured of the evolution](#what-was-measured-of-the-evolution)
 - [The analytic worldtubes](#the-analytic-worldtubes)
 - [SpECTRE's CCE as a reference](#spectres-cce-as-a-reference)
   - [SpECTRE's worldtube file](#spectres-worldtube-file)
@@ -856,7 +865,7 @@ The hypersurface equations of Moxon et al. (2020) in `y`, each integrated from `
 
 - **The hierarchy takes `β, Q, U, W, H` and `R, ∂_u R`,** and no radial derivative; it forms
   `ðR` itself ([below](#the-hierarchy)). M(65) is for the `H` of this package, at fixed `y`.
-- **Step 6 needs `J` and `∂_r J`** for the first cone.
+- **The evolution takes `J`,** at every step, and `∂_r J` for the first cone.
 - **Step 7 needs `∂_r U` too:** the `Q` of the partially flat gauge, M(B1), is made from it by
   M(B2). `H` there, M(B3), takes `H`, `J` and `∂_u R` from here and `∂_r J` from the volume.
 - **`Hr` and `∂rβ`** are for comparisons only, with SpECTRE, the papers and the analytic
@@ -1013,7 +1022,8 @@ Legendre coefficient along each ray, `k = 0 … n − 1`, by
 - **The defaults** are `lmax = ℓ_max − 2`, `α = 35`, `p = 64`, those of SpECTRE's example input
   for `LMax = 20`: they remove the last radial coefficient and hardly touch another. `α = 108`,
   `p = 8` is Barkett et al.'s, who also drop the two highest `ℓ`.
-- **The filter does not keep the boundary value** of `H`. It changes it by what it removes,
+- **The filter does not keep the boundary value** of `H`, which is why the evolution [sets `J`
+  there](#j-at-the-worldtube). It changes it by what it removes,
   `2·10⁻¹⁰` on the hole of the table below at 12 points, and `6·10⁻⁸` with Barkett et al.'s.
 - **Moxon et al. (2023) have no filter in the paper,** only in the code.
 - `filter = nothing` turns it off; the comparisons below are made so.
@@ -1104,7 +1114,8 @@ and the transforms with them.
   in `s`, `λ = a (1 + s)/(1 − s)`, which leave out scri⁺. The regular combinations are then
   evaluated there: the interpolant in `s` reaches it.
 - **The worldtube need not be a sphere,** so flat space will do: on the cones of a moving, wavy
-  ellipsoid (`wavy_surface`) `J` is up to `0.3` and nothing vanishes. A metric in moving
+  ellipsoid (`wavy_surface`) `J` is up to `0.3` and nothing vanishes. `wavy_flat_space` is flat
+  space in coordinates in which that surface is a sphere, for the worldtube of a run. A metric in moving
   coordinates is followed in those in which it is at rest.
 - **Its own error** is rounding far out, of some `10⁻⁹` in `Q` and `W` and `10⁻¹⁰` or less in the
   others. Where there is a closed form, a metric exactly of the Bondi–Sachs form, it agrees
@@ -1192,6 +1203,265 @@ is what limits: a factor of about 20 to 100 for every four degrees.
   About 60 % of it are the transforms, 13 there and 18 back for each sphere at 10 to 24 µs. They
   take turns whatever the threads. `H`'s systems take 1 to 3 ms, and the algebra at the points
   the rest, with 24 to 80 MB of allocations.
+
+## The evolution in retarded time
+
+`J` is stepped from cone to cone, with [the hierarchy](#the-hierarchy) as its rate of change and
+[the worldtube's data](#the-bondisachs-data-on-the-worldtube) as the boundary values. "M", "B" and
+"M23" are the papers as [above](#the-null-cone). The code is `src/evolution.jl`.
+
+    ev = CharacteristicEvolution(cone, source; J, first, gauge)     at the first cone
+    evolve!(ev; until, steps, observer) -> the number of steps      as far as the source goes
+    save_checkpoint(path, ev)
+    ev = load_checkpoint(path, source; gauge)
+
+    FileSource(path; lmax, block)                   the worldtube of a run
+    ProviderSource(provider_at, sphere, times)      an analytic one, sampled on the fly
+    inverse_cubic(cone, b)                          J on the first cone
+
+### The step
+
+    ∂_u J = H     at fixed y and angles,
+
+with nothing added for the grid that moves with the worldtube: `H` is that derivative
+([above](#the-compactified-radius-and-h)). It is stepped by the classical fourth-order
+Runge–Kutta rule over two samples of the worldtube, `h = 2δ`. With `F_n(J)` the filtered `H` of
+the cone with `J` and the worldtube's sample `n`:
+
+    k₁ = F_n(J),  k₂ = F_{n+1}(J + h k₁/2),  k₃ = F_{n+1}(J + h k₂/2),  k₄ = F_{n+2}(J + h k₃)
+    J ← J + h (k₁ + 2k₂ + 2k₃ + k₄)/6
+
+- **Every stage is at a sample,** and nothing is interpolated in time. SpECTRE chooses its
+  steps by itself, with an Adams–Bashforth rule of third order in M23, Fig. 5, and interpolates
+  the worldtube's data to them; Barkett et al. (2020), Sec. IV E, have an adaptive Dormand–Prince rule.
+- **`J` at `y = −1` is set to the worldtube's `J`** after each step **(proposed)**, without the
+  angular modes the filter drops. The stages are left alone. [Below](#j-at-the-worldtube) is why.
+- **The first cone's `J` loses the modes that the filter drops** **(proposed)**. `H` never has
+  any, so that they would stay as they were for the whole run.
+- **The three samples of a step have to be at equal distances,** to `10⁻⁶ h`. A missing sample
+  is therefore an error, wherever it is. The cadence may change from one step to the next.
+- **A `J` that is not finite is an error,** which names the step.
+- **The memory** is one state, the solved cone, the stages, and `block` rows of the file.
+
+### The data on the first cone
+
+By default they are M23(16), which is B(62) in `y` and SpECTRE's `InverseCubic`:
+
+    J = A (1 − y) + B (1 − y)³,     A = (3J + R ∂_r J)/4,     B = −(J + R ∂_r J)/16
+
+with `J` and `∂_r J` at the worldtube, so that `J` and `∂_y J = (R/2) ∂_r J` are matched there.
+It has no `(1 − y)²`, which would be a logarithm later, and vanishes at scri⁺. Any other `J` on
+the cone may be given instead.
+
+### `J` at the worldtube
+
+`H` at the worldtube is data, so `J` there is the integral of it and known besides. Three things
+make the two differ: the filter, which changes `H` at `y = −1`; the step, since the integral is
+Simpson's rule; and noise. For the linear equations about a hole at rest a constant error of `J`
+at `y = −1` is the one mode that is neither damped nor grows: nothing corrects it. On the bouncing
+hole, with steps of `M/2`, the largest difference of `J` at `y = −1` and the largest error of `J`
+on the cone:
+
+| | `ℓ_max`, `n` | after `20 M` | `200 M` | `400 M` | error at `400 M` |
+|---|---|---|---|---|---|
+| left alone | 12, 10 | 9.3e-10 | 1.1e-8 | 2.1e-8 | 2.5e-8 |
+| | 16, 12 | 1.0e-11 | 1.1e-10 | 2.2e-10 | 2.0e-9 |
+| left alone, no filter | 12, 10 | 4e-15 | 4e-15 | 4e-15 | 1.1e-6 |
+| | 16, 12 | 6e-15 | 6e-15 | 6e-15 | 1.5e-8 |
+| set after each step | 12, 10 | 2e-16 | 2e-16 | 2e-16 | 9.9e-9 |
+| | 16, 12 | 3e-16 | 3e-16 | 3e-16 | 1.9e-9 |
+
+- **The filter makes a drift that is linear in time,** `5·10⁻¹¹` and `5·10⁻¹³` a unit of `M` at
+  the two resolutions. Within a period the step's own part is there too, up to `3·10⁻⁹`.
+- **The filter is needed:** without it the error on the cone grows.
+- **Setting `J`** removes the drift and keeps the fourth order. The neutral mode is then damped,
+  by `10⁻³` a step at `h = R/10`, and the step limit is the same.
+- **Taking the worldtube's `H` unfiltered** at `y = −1` was tried and removes the filter's part
+  only. SpECTRE does neither (`Cce/Components/CharacteristicEvolution.hpp`).
+- **Noise** in `H` at the worldtube does not add up either
+  ([below](#what-was-measured-of-the-evolution)).
+
+### The sources
+
+A `WorldtubeSource` is a sequence of samples: `length(source)`, which may grow, and `source[n]`, a
+`BondiWorldtube`. `evolve!` asks for them in order and once each.
+
+- **`FileSource`** reads the file of [step 1](#the-worldtube-file) in blocks of 16 rows and turns
+  a row into Bondi–Sachs data when it is asked for. The file is open only while it is read. It can
+  be read while a solver has it open for writing (tried with two processes on macOS only).
+- **`ProviderSource`** samples `provider_at(t)` at given times. Its data differ from the file's by
+  the modes' truncation: `7·10⁻⁷, 2·10⁻¹⁰, 2·10⁻¹⁴` in `J` at `ℓ_max = 6, 10, 14` after `2 M` of
+  the bouncing hole.
+
+### What a gauge can change
+
+The evolution goes through four functions of a `ConeGauge` **(proposed)**, so that the partially
+flat gauge is a new type and no change of the code. `b` is the worldtube's data at the stage's time
+and `extra` a `NamedTuple` of arrays that the gauge evolves with `J`, by the same stages:
+
+| function | returns | default |
+|---|---|---|
+| `initial_extra(g, cone, b, J)` | `extra` on the first cone | nothing |
+| `inner_boundary(g, cone, b, extra)` | `(; R, β, Q, U)` for `solve_βQU` | those of `b` |
+| `outer_boundary!(g, cone, b, extra, s)` | `(; ∂uR, W, H)` for `solve_WH`, and `∂_u` of `extra` | those of `b` |
+| `boundary_J(g, cone, b, extra)` | what `J` at `y = −1` is set to after a step, or `nothing` | `b.J` |
+
+- **`s` is the first half's solution** on the cone, with `J, ∂J` (`∂_y J`)`, K, β, ∂β, Q, U` and
+  `R, ϵ`. `outer_boundary!` may take a function of the angles off `s.U`, in place, and the
+  equations for `W` and `H` then have the new `U`.
+- **They are not exported.** A gauge adds methods to `TreeWaveExtract.initial_extra` and so on.
+- **`extra` is not filtered** and may have arrays of any shape, `Float64` or `ComplexF64`.
+- **An observer,** `observer(c::SolvedCone)`, gets every cone once: the first one and that after
+  each completed step. `c` has `u`, all the `ConeFields`, `R` and `∂uR` as the gauge has them,
+  `extra`, `∂extra` and the `worldtube` it was solved from. This costs no further solve: the cone
+  is the next step's first stage.
+
+`evolution_tests` has a gauge that takes a rigid rotation out of `U`, under which the rotating
+hole is at rest to rounding, and evolves an angle and two clocks. A rate that depends on `u` alone
+is integrated by Simpson's rule, and its error is that rule's, `h⁴/2880`.
+
+### The checkpoint
+
+An HDF5 file with `J` and the gauge's quantities as datasets, and as attributes `u`, the sample's
+number, the cone's `lmax`, `nradial` and filter, the worldtube's centre and radius, the gauge's
+name, and whether an observer has had the cone. It is written beside the old one and then moved
+into its place.
+
+- **A resumed run is the uninterrupted one to the bit,** in another process and with another number
+  of threads too. The first stage is solved again from `J`.
+- **It refuses** another gauge's name, another sphere, a source that is too short, and one whose
+  sample has another time.
+- **To follow a run that is going on:** `evolve!` returns when the file has no two further rows, in
+  the middle of a step or not; it can be called again, or a checkpoint saved and loaded later.
+- **What an observer writes** is its own business: after a crash the cones since the last
+  checkpoint come again.
+
+### What was measured of the evolution
+
+In `evolution_tests`, and the tables by `scripts/check_evolution.jl`.
+
+**Against the null cone** at the later time, which has [no field
+equation](#the-reference-on-the-null-cone) in it, from its exact `J` at the earlier one: the
+largest error of `J` through the volume. Flat space on the wavy surface runs from `u = 0.7` to
+`4.7` at radius 5, with `|J|` up to `0.28`. The bouncing hole runs from `5` to `15`, and `|J|` goes
+up to `0.013` on the way. The orbiting hole, a hole at a distance of `1 M` from the axis in
+coordinates that rotate with `ω = 0.1`, runs from `0` to `10`, with `|J| = 0.0032`.
+
+| `ℓ_max` | `n` | `h` | flat space | bouncing | orbiting |
+|---|---|---|---|---|---|
+| 8 | 12 | 1/4 | 7.5e-4 | 4.4e-6 | 5.1e-8 |
+| 12 | 12 | 1/4 | 1.8e-5 | 4.1e-8 | 4.4e-10 |
+| 16 | 12 | 1/4 | 6.3e-7 | 4.7e-10 | 4.4e-10 |
+| 20 | 12 | 1/4 | 5.6e-8 | 2.5e-10 | 4.4e-10 |
+| 20 | 5 | 1/4 | 1.0e-5 | 4.8e-6 | 2.1e-6 |
+| 20 | 6 | 1/4 | 5.1e-7 | 3.5e-7 | 1.2e-7 |
+| 20 | 8 | 1/4 | 5.6e-8 | 1.3e-9 | 4.3e-10 |
+| 20 | 12 | 2 | 7.7e-3 | 1.3e-6 | 1.1e-5 |
+| 20 | 12 | 1 | 7.5e-5 | 6.1e-8 | 1.2e-7 |
+| 20 | 12 | 1/2 | 1.0e-6 | 3.9e-9 | 7.1e-9 |
+| 20 | 12 | 1/8 | 1.9e-8 | 1.8e-11 | 2.7e-11 |
+
+So the time evolution, the grid that moves with the worldtube and the hierarchy fit together,
+with every nonlinear term. The step's error falls by 14 to 22 for each halving on the bouncing hole;
+where the steps are coarse against the motion it falls faster.
+
+**The linearised solution** with `J⁽⁰⁾ = 0`, `B = 0`, `C_a = 3/2`, `ν = 1`, on a sphere of radius 5 with
+steps of `2π/40`: the largest error of `J` over the amplitude `a`, up to 1, 10 and 100 periods.
+
+| `a` | 1 | 10 | 100 |
+|---|---|---|---|
+| 1e-2 | 8.0e-5 | 1.3e-4 | 1.3e-4 |
+| 1e-3 | 8.0e-6 | 1.3e-5 | 1.3e-5 |
+| 1e-4 | 8.1e-7 | 1.4e-6 | 1.4e-6 |
+
+It is the second order in `a` that the solution leaves, and it stops growing. At `a = 10⁻⁷` the
+error over a period is `3.8·10⁻⁵, 2.3·10⁻⁶, 1.4·10⁻⁷` with
+8, 16 and 32 steps a period, which is the orders 4.07 and 4.03, and `4·10⁻³, 3·10⁻⁴, 8·10⁻⁹` with 4,
+5 and 6 radial points. The solution has the degree 4, but the filter takes the last coefficient, so
+that 5 points do not hold it.
+
+**A hole at rest** stays at rest, `J < 10⁻¹⁴` after 100 steps of `M`, from `J = 0` and from the
+worldtube's own data.
+
+**Long runs** at `R = 15 M`, `ℓ_max = 16`, `n = 12` and `h = M/2`, to `1000 M`, 2000 steps:
+
+| hole | largest `J` | error at `10 M` | `100 M` | `500 M` | `990 M` | `1000 M` |
+|---|---|---|---|---|---|---|
+| bouncing | 1.3e-2 | 4.5e-8 | 1.9e-9 | 1.9e-9 | 4.5e-8 | 1.9e-9 |
+| rotating | exactly 0 | 7e-16 | 9e-16 | 9e-16 | 9e-16 | 1.0e-15 |
+| orbiting | 3.2e-3 | 7.1e-9 | 1.4e-8 | 1.4e-8 | 1.4e-8 | 1.4e-8 |
+
+Nothing grows. (The bouncing hole is where it started at `100 M` and in the middle of its motion at
+`990 M`; the error is the step's.) They take one to two minutes each.
+
+**Noise** of `10⁻¹³` at every point and sample in every field at the worldtube, relative in `R`: the
+largest change of `J`, over `10⁻¹³`, at the same resolution and step.
+
+| | `u = 1` | 10 | 100 | 300 | 1000 |
+|---|---|---|---|---|---|
+| bouncing | 6.8 | 8.8 | 8.4 | 9.5 | 15 |
+| rotating | 6.4 | 7.2 | 8.0 | 8.3 | 10 |
+| bouncing, `J` at `y = −1` not set | 6.6 | 8.0 | 11 | 19 | 36 |
+| rotating, `J` at `y = −1` not set | 6.9 | 7.2 | 11 | 19 | 30 |
+
+It does not grow by more than the chance of one sample. Where `J` at the worldtube is only the
+integral of `H`, it grows as `√u`, a random walk of the neutral mode.
+
+**The step limit.** The equations linearised about a hole at rest of radius `R` are a matrix for
+each `ℓ`, and `h` is stable if no eigenvalue of the Runge–Kutta step, `J` at `y = −1` being set, is
+above one. The largest such `h/R`:
+
+| `R = 15 M`, `ℓ_max` | `n = 8` | 12 | 16 | 20 |
+|---|---|---|---|---|
+| 8 | 0.56 | 0.39 | 0.25 | 0.19 |
+| 12 | 0.31 | 0.34 | 0.25 | 0.19 |
+| 16 | 0.19 | 0.23 | 0.24 | 0.18 |
+| 20 | 0.12 | 0.16 | 0.18 | 0.14 |
+| 24 | 0.077 | 0.11 | 0.13 | 0.11 |
+
+| `R = 100 M`, `ℓ_max` | `n = 12` | 20 |
+|---|---|---|
+| 16 | 0.22 | 0.16 |
+| 20 | 0.16 | 0.13 |
+| 24 | 0.11 | 0.11 |
+
+- **Evolutions agree:** with noise of `10⁻¹³` at the worldtube of the hole at rest, 400 steps of
+  `0.95` of the limit stay below `10⁻⁸` in all 26 cases, and with `1.1` of it they do not in 24.
+  In the other two, `ℓ_max = 20` and `24` with 20 points at `R = 15 M`, the growth is too slow to
+  show in 400 steps.
+- **It is of the order of `R`,** `11 M` or more at `R = 100 M` in this table, and `M/4` is far below
+  it. The step is chosen for its error, not for stability.
+- **Close to the limit noise is amplified** before it decays: the powers of the step's matrix reach
+  `10` at `h = R/10` and some `10³` at `R/5`, for `ℓ_max = 16` and 16 points.
+- **The limit is that of small `J` and of a worldtube at rest.** In other coordinates `U` advects
+  as well, and the step has to resolve the worldtube's motion.
+
+**The cubic ansatz** on the first cone where the exact `J` is another one, `ℓ_max = 16`, `h = M/2`:
+the largest difference of `J` from the exact one, which is at scri⁺. The displaced hole is at
+rest at `(1, 0, 0.5)`; the bouncing hole starts at `u = 7`.
+
+| after | 0 | 1 | 10 | 50 | 100 | 200 | 400 |
+|---|---|---|---|---|---|---|---|
+| displaced | 4.0e-3 | 3.9e-3 | 2.7e-3 | 3.5e-4 | 1.8e-5 | 5.2e-8 | 1.1e-10 |
+| bouncing | 5.1e-3 | 4.9e-3 | 3.5e-3 | 4.5e-4 | 2.2e-5 | 8.2e-8 | 2.7e-8 |
+| orbiting | 3.2e-3 | 3.1e-3 | 2.2e-3 | 2.8e-4 | 1.4e-5 | 4.2e-8 | 1.4e-8 |
+
+- **All of `J` at scri⁺ is wrong at first,** since the ansatz vanishes there and the exact `J` in the
+  worldtube's gauge does not. It falls by `e` in some `18 M` at `R = 15 M`, so by `1.2 R`. In the
+  partially flat gauge, where the exact `J` vanishes at scri⁺ too, the transient is another one.
+- **The logarithm** does not build up in these runs: the second to last Legendre coefficient of `H`
+  stays below `2·10⁻¹⁰` at 12 and at 20 points for the bouncing hole, and falls to rounding for the
+  displaced one.
+
+**The cost** of a step, four cones, on the same machine under load:
+
+| `ℓ_max` | `n = 12` | `n = 16` | `n = 20` |
+|---|---|---|---|
+| 16 | 29 ms | 44 ms | 51 ms |
+| 20 | 61 ms | 80 ms | 97 ms |
+| 24 | 63 ms | 84 ms | 98 ms |
+
+At `ℓ_max = 20`, `n = 16` and `h = M/4` a run of `5000 M` takes half an hour (an estimate).
 
 ## The analytic worldtubes
 
@@ -1562,7 +1832,7 @@ same name is regular at the origin and has another profile.
 
 `test/runtests.jl` runs every file of its list, or the files named as
 arguments; it has no tiers and does not use TreeAMR's shared test code
-**(proposed)**. The suite takes three and a quarter minutes, 90 s of them to compile
+**(proposed)**. The suite takes five to six minutes on a machine that is busy with other work, 90 s of them to compile
 SpacetimeMetrics' second derivatives and its Riemann tensor. The tests hide the
 metric's type from both behind `test/helpers/opaque.jl`, so that they compile once
 and not for each type of metric.
@@ -1587,6 +1857,9 @@ and not for each type of metric.
   filter.
 - **`hypersurface_tests`:** the hierarchy on Schwarzschild, the rotating hole and the linearised
   solution, and against the null cone. It takes a minute alone.
+- **`evolution_tests`:** the evolution against the null cone at a later time and against the
+  linearised solution, its order, stability and noise, the gauge's functions, the observer, the
+  checkpoint and the files. It adds some 55 s to the suite, and takes 80 s alone.
 - **`bondi_tests`:** the Bondi–Sachs data against closed forms and against the null cone, the
   spin weights, a rotated sphere, the modes against the provider, the analytic worldtubes'
   vacuum equations and news, and the script on a file in SpECTRE's layout. It adds 20 s
@@ -1625,7 +1898,8 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 - **`ash_transform!` and `ash_evaluate!` allocate** a matrix of coefficients
   per call, although they are in place in their arguments. The 42 transforms of
   `worldtube_modes` allocate 1.8 MB at `ℓ_max = 20`.
-- **A gap in a worldtube file's times is not detected.** A restart from later
+- **A gap in a worldtube file's times is not detected** when the file is written or read, only by
+  [the evolution](#the-step). A restart from later
   than the last row is accepted, since the file does not know the cadence. A
   restart time that differs from a row's by rounding leaves two rows next to
   each other: a solver has to pass the time it wrote.
@@ -1638,7 +1912,12 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
   whose `ℓ_max` just resolves the metric has `Q` two digits worse than `g_ab`; `lmax` helps
   against the products and not against modes the file does not have.
 - **The hierarchy does not dealias.** Products are formed on the cone's own grid; the filter is
-  the only remedy, and whether it is enough for a stable evolution is step 6's to find.
+  the only remedy, and is enough on the holes evolved so far. It has not been tried with a strong
+  wave.
+- **The evolution is in the worldtube's gauge** until there is another, in which `J` and `U` do not
+  vanish at scri⁺. The values there are not a waveform.
+- **A checkpoint is of a worldtube file as it was.** If the solver restarts from before the
+  checkpoint and writes other rows, only the time of one row is compared.
 - **`solve_cone` does not check** that `J` at `y = −1` is the worldtube's, nor that it is regular
   at scri⁺.
 - **`Ψ₄` cannot be formed from a worldtube file,** which has no `∂_r² g`. It is

@@ -135,9 +135,13 @@ function cone_volume(m, surface, u, lmax; nrays=16, h=0.1)
         x0 = X(t)
         dx = sum(c * (X(t + j * h) - X(t - j * h)) for (j, c) in enumerate(STENCIL)) / h
         p0 = ð(x0)
+        # Outwards is away from the middle: a metric in rotating coordinates has turned
+        # the surface against the directions `ns`.
+        middle = sum(x0) / length(x0)
         zs = Matrix{Vector{SVector{8,Float64}}}(undef, size(x0))
         Threads.@threads for ij in CartesianIndices(x0)
-            ℓ = null_normal(metric(base, x0[ij]), p0[ij], dx[ij], ns[ij])
+            ℓ = null_normal(metric(base, x0[ij]), p0[ij], dx[ij],
+                            (x0[ij] - middle)[SVector(2, 3, 4)])
             zs[ij] = follow_ray(base, x0[ij], ℓ, λs, a)
         end
         x = [zs[ij][k][SVector(1, 2, 3, 4)] for ij in CartesianIndices(x0), k in 1:nrays]
@@ -253,3 +257,29 @@ wavy_surface(u, n) =
     SVector(u + 0.2 * n[1] * n[2] + 0.1 * n[3],
             (5 * (1 + 0.1 * (n[1] * n[3] + 0.6 * n[2]) + 0.05 * sin(0.3u) * n[1] * n[2]) *
              SVector(n[1], 0.92 * n[2], 1.1 * n[3]) + SVector(0.1u, 0, 0))...)
+
+struct WavySphere end
+function (::WavySphere)(x)
+    t, n = x[1], x[SVector(2, 3, 4)] / 5
+    s, c = 0.05 * sin(0.3t), 0.05 * 0.3 * cos(0.3t)
+    f = 1 + 0.1 * (n[1] * n[3] + 0.6 * n[2]) + s * n[1] * n[2]
+    ∂f = SVector(0.1 * n[3] + s * n[2], 0.06 + s * n[1], 0.1 * n[1]) / 5
+    a = SVector(1, 0.92, 1.1)
+    v = a .* x[SVector(2, 3, 4)]
+    o, z = one(f), zero(f)
+    X = SVector(t + 0.2 * n[1] * n[2] + 0.1 * n[3], f * v[1] + 0.1t, f * v[2], f * v[3])
+    L = SMatrix{4,4}(o, 0.1 + c * n[1] * n[2] * v[1], c * n[1] * n[2] * v[2],
+                     c * n[1] * n[2] * v[3],
+                     0.04 * n[2], ∂f[1] * v[1] + f * a[1], ∂f[1] * v[2], ∂f[1] * v[3],
+                     0.04 * n[1], ∂f[2] * v[1], ∂f[2] * v[2] + f * a[2], ∂f[2] * v[3],
+                     0.02 * o, ∂f[3] * v[1], ∂f[3] * v[2], ∂f[3] * v[3] + f * a[3])
+    return X, L
+end
+
+"""
+    wavy_flat_space()
+
+Flat space in the coordinates in which [`wavy_surface`](@ref) is the sphere of radius 5
+about the origin, so that a worldtube of the package can be on it.
+"""
+wavy_flat_space() = MappedMetric(Minkowski(), WavySphere())

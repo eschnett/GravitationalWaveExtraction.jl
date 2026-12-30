@@ -9,6 +9,7 @@
 - [Step 3 — Worldtube files for SpECTRE's CCE](#step-3--worldtube-files-for-spectres-cce)
 - [Step 4 — Bondi–Sachs data on the worldtube](#step-4--bondisachs-data-on-the-worldtube)
 - [Step 5 — The null cone: grid and hypersurface solves](#step-5--the-null-cone-grid-and-hypersurface-solves)
+- [Step 6 — Evolution in retarded time](#step-6--evolution-in-retarded-time)
 
 ## Origin
 
@@ -232,3 +233,38 @@ holes. All five equations hold there to `10⁻⁹` or better, converging geometr
 - The reference in the volume is a new helper, `test/helpers/cone_volume.jl`, in `Float64` on the
   whole cone. `null_cone.jl` was not extended.
 - `scripts/check_cone.jl` has the larger comparison and the cost.
+
+## Step 6 — Evolution in retarded time
+
+**2026-12-30.** `J` stepped from cone to cone, from a worldtube file or an analytic provider, with
+the cubic data on the first cone, a checkpoint, an observer, and the functions through which a gauge
+enters. The equations and the numbers are in `CODE.md`, "The evolution in retarded time".
+
+**It was checked against exact nonlinear solutions at a later time without the field equations:**
+flat space from a wavy, moving surface, with `|J|` up to `0.28`, the bouncing hole and a hole that
+goes round. The plan's stepper, two worldtube samples a step, works as planned.
+
+**What it found:**
+
+- **FFTW ran the transforms on several threads,** and waited for them nearly the whole time. Planned
+  for one thread they are 10 to 50 times faster, and a solve of the cone 8 to 15 times. Step 5's
+  cost and its estimate of three hours for `5000 M` were of that; it is half an hour.
+- **The step is limited by `R`, not by `M`:** a tenth of the worldtube's radius at the highest
+  resolution. The cadence of `M/8` is for the error alone.
+- **`J` at the worldtube drifts** if nothing holds it, linearly by the filter and as `√u` by noise. It
+  is the neutral mode of the equations. SpECTRE leaves it.
+- **Without the filter the bouncing hole's error grows;** with it, none did in `1000 M`.
+- **`cone_volume` started the rays inwards** for a metric in rotating coordinates that have turned by
+  more than a right angle. Outwards is now away from the surface's middle. Step 5 had no such case.
+
+**Proposed by step 6:**
+
+- `J` at `y = −1` is set to the worldtube's own, filtered, after each step and not at the stages.
+- The first cone's `J` loses the angular modes that the filter drops.
+- A gauge is a type with four functions, each with a default; what it evolves is a `NamedTuple` of
+  arrays, which the filter does not touch. The functions are not exported.
+- An observer gets each cone once, the first one included, as a `SolvedCone`.
+- `evolve!` stops at the end of the source and returns the number of steps; it does not wait.
+- A step whose three samples are not at equal distances, and a `J` that is not finite, are errors.
+- A checkpoint is one file that is replaced as a whole. It has the gauge's name, not the gauge.
+- The third long run, of an orbiting hole, beside the plan's two, since the rotating hole has `J = 0`.

@@ -216,10 +216,16 @@ function filter_cone(cone::NullCone, f::Array{<:Number,3}, s::Integer)
     (; modal, nodal) = cone.radial
     n = length(cone.radial)
     damping = [exp(-φ.α * (k / (n - 1))^(2φ.halfpower)) for k in 0:(n - 1)]
-    out = complex(along_rays(nodal * Diagonal(damping) * modal, f))
-    φ.lmax ≥ lmax(cone) && return out
-    for k in 1:n
-        flm = transform(cone.grid, out[:, :, k], s)
+    return filter_angles(cone, complex(along_rays(nodal * Diagonal(damping) * modal, f)), s)
+end
+
+# The filter's part in the angles, on a sphere or a stack of them.
+function filter_angles(cone::NullCone, f::Array{ComplexF64}, s::Integer)
+    φ = cone.filter
+    (φ === nothing || φ.lmax ≥ lmax(cone)) && return f
+    out = similar(f)
+    for k in axes(f, 3)
+        flm = transform(cone.grid, f[:, :, k], s)
         flm[((φ.lmax + 1)^2 + 1):end] .= 0
         out[:, :, k] = evaluate(cone.grid, flm, s)
     end

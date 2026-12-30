@@ -75,6 +75,13 @@ julia --project=test --threads=6 scripts/check_cone.jl accuracy
 julia --project=test scripts/check_cone.jl cost
 ```
 
+The evolution in retarded time: accuracy, the long runs, noise, the step limit and the cost, each
+a part that can be named alone (`long`, `noise` and `steplimit` take up to 20 minutes each):
+
+```bash
+julia --project=test --threads=6 scripts/check_evolution.jl
+```
+
 ## Rules and sharp edges
 
 - **Work on a branch** `claude/step-N-<slug>`. No merge into `main`, no push,
@@ -96,7 +103,8 @@ julia --project=test scripts/check_cone.jl cost
   product of two band-limited fields.
 - **Transform only through `transform` and `evaluate`** (`src/modes.jl`).
   `ash_transform` and `ash_evaluate` called from several tasks return wrong
-  numbers without an error, even under a lock (`CODE.md`, "Known limitations").
+  numbers without an error, even under a lock, and are ten times slower (`CODE.md`, "Known
+  limitations").
 - **A provider's derivative index is last,** `∂g[a, b, i] = ∂_i g_ab`, and
   TreeGeneralizedHarmonic's pointwise algebra has it first.
 - **`Ψ₄ = −∂_t² (h₊ − i h×)`,** and it uses the vacuum equations: on a metric that
@@ -110,6 +118,10 @@ julia --project=test scripts/check_cone.jl cost
 - **Take the `H` equation from `CODE.md`,** "The hierarchy": Moxon et al. (2020), Eqs. (66c) and
   (67), have three misprints in it. A change to any hypersurface equation has to pass
   `hypersurface_tests`' flat-space case; the bouncing hole does not see every term.
+- **`J` at `y = −1` is set to the worldtube's after each step.** A gauge that changes `J` there has
+  to define `boundary_J` along with `inner_boundary` and `outer_boundary!` (`CODE.md`, "What a
+  gauge can change").
+- **The linearised solution's `u` is `t − r`,** and the evolution's is the worldtube's `t`.
 - **`ð` in the hypersurface equations is at fixed `r`,** the grid's at fixed `y`:
   `angular_at_r` and `angular_derivatives` in `src/cone.jl`.
 - **Take the linearised solution from `test/helpers/bondi_solutions.jl`,** not from the
