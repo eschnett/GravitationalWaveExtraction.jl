@@ -8,6 +8,7 @@
 - [Step 2 — Finite-radius `Ψ₄`](#step-2--finite-radius-ψ₄)
 - [Step 3 — Worldtube files for SpECTRE's CCE](#step-3--worldtube-files-for-spectres-cce)
 - [Step 4 — Bondi–Sachs data on the worldtube](#step-4--bondisachs-data-on-the-worldtube)
+- [Step 5 — The null cone: grid and hypersurface solves](#step-5--the-null-cone-grid-and-hypersurface-solves)
 
 ## Origin
 
@@ -195,3 +196,39 @@ off the worldtube and everything differenced in `BigFloat`, without the field eq
 - The analytic worldtubes stay in `test/helpers/`.
 - The rotating hole and the gauge wave are built on the Kerr-Schild hole, not on the paper's
   Eddington–Finkelstein coordinates, and the gauge wave's default mass is zero.
+
+## Step 5 — The null cone: grid and hypersurface solves
+
+**2026-12-30.** The grid on an outgoing null cone, the three radial solvers, the angular
+derivatives at fixed `r`, the filter, and the hierarchy that gives `β, Q, U, W, H` from `J` and
+the worldtube's data. The equations and the numbers are in `CODE.md`, "The null cone".
+
+**It was checked against exact nonlinear solutions without the field equations:** the null rays
+followed from a worldtube out to scri⁺, in flat space from a wavy, moving surface and on two
+holes. All five equations hold there to `10⁻⁹` or better, converging geometrically.
+
+**What it found:**
+
+- **Moxon et al. (2020) have three more misprints,** all in the `H` equation in the numerical
+  coordinates, Eqs. (66c) and (67), and others in its form in `r`, Eqs. (63) and (64). Their `Q`,
+  `U` and `W` equations are right, but for `Λ_W + Λ_W` in Eq. (60). SpECTRE's code has the right
+  ones, and so has Appendix B of Barkett et al. (2020), which was checked too. Nobody has been told.
+- **Flat space is the strictest test.** `J` on the cones of a wavy surface is as large as one
+  likes, `0.3` here; on the bouncing hole it is `0.005`, and two of the misprints do not show.
+- **The filter is not in Moxon et al. (2023),** where the plan and the brief have it from, but in
+  Barkett et al. (2020), Sec. IV D, and in SpECTRE's code. The two filter different things.
+- **`H`'s equation needs a real system of the size of the radial grid** at each angle, not twice
+  that.
+- **The transforms are 70 % of the cost,** the systems for `H` 2 %.
+
+**Proposed by step 5:**
+
+- Legendre–Gauss–Lobatto points, as SpECTRE, and collocation for all three solvers.
+- `solve_cone` takes the boundary values as matrices, and forms `ðR` from `R` itself. It is in two
+  stages, between which step 7 can change `U`.
+- `H` alone is filtered, after its solve, with SpECTRE's defaults: `ℓ_max − 2`, `α = 35` and a
+  half-power of 64.
+- Products are not dealiased.
+- The reference in the volume is a new helper, `test/helpers/cone_volume.jl`, in `Float64` on the
+  whole cone. `null_cone.jl` was not extended.
+- `scripts/check_cone.jl` has the larger comparison and the cost.
