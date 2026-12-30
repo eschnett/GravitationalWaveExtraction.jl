@@ -1,0 +1,138 @@
+name: CI
+
+# Two runs, as in the sibling Tree* packages. A pull request and a push to
+# `main` run the suite on Linux with bounds checks forced, in one job of one
+# thread. The schedule runs it at one thread and at four, on macOS, and for
+# coverage: daily when `main` changed in the last day, and every Monday
+# regardless, for what changes without a push here (the registry, and
+# SpacetimeMetrics' `main`). Markdown-only changes run nothing, since no test
+# reads them.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+  # The Tree* repositories are staggered by 20 minutes so that their macOS
+  # cells do not queue behind each other; this one takes the slot after
+  # TreeMultiPatch's.
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "Which run: quick (a pull request's), or scheduled"
+        type: choice
+        options: [quick, scheduled]
+        default: quick
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: Quick
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run == 'quick')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Precompiled code is built for one fixed CPU, not the runner's own:
+    # GitHub's runners have different x86 CPUs, and a cache built for
+    # `native` on one is refused by another.
+    env:
+      JULIA_CPU_TARGET: "x86-64-v3"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: "1.13"
+      # The CPU target is part of the key: Julia does not refuse a cached
+      # file built for another target as long as this CPU can run it.
+      - uses: julia-actions/cache@v3
+        with:
+          cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }};cpu=${{ env.JULIA_CPU_TARGET }}
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          check_bounds: 'yes'
+          coverage: false
+        env:
+          JULIA_NUM_THREADS: 1
+
+  # Whether the scheduled run has anything to test: on a Monday always,
+  # on other days only if `main` got a commit in the last day (25 hours,
+  # for the schedule's jitter).
+  changed:
+    name: Scheduled - anything new?
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run == 'scheduled')
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        run: |
+          if [ "${{ github.event_name }}" != schedule ] || [ "$(date -u +%u)" = 1 ] ||
+             [ -n "$(git log -1 --since='25 hours ago' --format=%h)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No commit on main in the last day, and it is not Monday: nothing to run."
+          fi
+
+  scheduled:
+    name: Scheduled - ${{ matrix.os }} - ${{ matrix.threads }} thread(s)${{ matrix.coverage && ' - coverage' || '' }}
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            threads: 1
+            bounds: 'yes'
+          - os: ubuntu-latest
+            threads: 4
+            bounds: 'yes'
+          - os: macOS-latest
+            threads: 1
+            bounds: 'yes'
+          # Coverage on a Linux cell without forced bounds checks:
+          # `--code-coverage` together with `--check-bounds=yes`
+          # miscompiles on GitHub's AVX-512 Zen 4/5 runners under Julia
+          # 1.13 (TreeGeneralizedHarmonic's CI.yml has the probes).
+          - os: ubuntu-latest
+            threads: 1
+            bounds: 'auto'
+            coverage: true
+    env:
+      # One fixed CPU per OS, as in the quick job. The names are per
+      # architecture: `x86-64-v3` is an error on arm64.
+      JULIA_CPU_TARGET: ${{ matrix.os == 'ubuntu-latest' && 'x86-64-v3' || 'apple-m1' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: "1.13"
+      - uses: julia-actions/cache@v3
+        with:
+          cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }};cpu=${{ env.JULIA_CPU_TARGET }}
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          check_bounds: ${{ matrix.bounds }}
+          coverage: ${{ matrix.coverage == true }}
+        env:
+          JULIA_NUM_THREADS: ${{ matrix.threads }}
+      - uses: julia-actions/julia-processcoverage@v1
+        if: matrix.coverage == true
+      - uses: codecov/codecov-action@v7
+        if: matrix.coverage == true
+        with:
+          files: lcov.info
+          token: ${{ secrets.CODECOV_TOKEN }}
+          # A Codecov outage, or the token not set yet, should not turn a
+          # green test run red.
+          fail_ci_if_error: false

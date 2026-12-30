@@ -1,0 +1,46 @@
+# The scaffolding: the package loads what the design needs, and the transforms
+# work through it alone.
+
+using AbstractSphericalHarmonics
+using Random
+using SpacetimeMetrics: Minkowski, metric
+using StaticArrays
+using Test
+using TreeWaveExtract
+
+@testset "The package exports nothing yet" begin
+    # Guards against a name of the skeleton, or a helper, becoming public
+    # interface before a step designs it.
+    @test names(TreeWaveExtract) == [:TreeWaveExtract]
+end
+
+@testset "Loading the package loads the EquiangularGrid backend" begin
+    # Guards against the package dropping FastSphericalHarmonics, which looks
+    # unused: every transform would then fail with "No transform backend
+    # loaded" in a session that does not load it itself, as this file does not.
+    @test Base.get_extension(AbstractSphericalHarmonics,
+                             :AbstractSphericalHarmonicsFastSphericalHarmonicsExt) !== nothing
+    @test ash_grid_size(EquiangularGrid(4)) == (5, 9)
+end
+
+@testset "A band-limited field of spin $s survives the round trip" for s in -2:2
+    # Guards against a backend that loses modes at the band limit or for one
+    # spin weight: every mode |s| ≤ l ≤ lmax is excited.
+    grid = EquiangularGrid(16)
+    rng = Xoshiro(1000 + s)
+    flm = zeros(ComplexF64, ash_nmodes(grid))
+    for l in abs(s):16, m in (-l):l
+        flm[ash_mode_index(grid, s, l, m)] = randn(rng, ComplexF64)
+    end
+    f = ash_evaluate(grid, flm, s)
+    @test f isa Matrix{ComplexF64}
+    err = maximum(abs, ash_transform(grid, f, s) - flm)
+    @info "round trip" s err
+    @test err < 1e-13
+end
+
+@testset "The signature is (−+++)" begin
+    # Guards the tests' source of metrics: every sign in CODE.md assumes it.
+    @test metric(Minkowski(), SVector(0.0, 1.0, 2.0, 3.0)) ==
+          SMatrix{4,4}(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+end

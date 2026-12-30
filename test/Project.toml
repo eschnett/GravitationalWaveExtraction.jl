@@ -1,0 +1,21 @@
+[deps]
+AbstractSphericalHarmonics = "ee470b23-2871-4f3a-b920-8523874a9e46"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+SpacetimeMetrics = "77e61b41-605e-43a6-b70f-04b7dcd1f572"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+TreeWaveExtract = "e87c6e3f-e56c-496c-b0c6-449688c1f190"
+
+# The package from this checkout, and SpacetimeMetrics from its GitHub `main`,
+# as TreeGeneralizedHarmonic's tests take it, so that
+# `julia --project=test test/runtests.jl <file>` runs a file alone against
+# what `Pkg.test` resolves. The checkout at `~/src/jl/SpacetimeMetrics` is not
+# what the tests see. FastSphericalHarmonics is left out on purpose: the
+# package has to load the transforms' backend by itself (`package_tests.jl`).
+[sources]
+SpacetimeMetrics = {rev = "main", url = "https://github.com/eschnett/SpacetimeMetrics.jl"}
+TreeWaveExtract = {path = ".."}
+
+[compat]
+AbstractSphericalHarmonics = "1.2"
