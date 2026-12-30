@@ -8,11 +8,12 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Steps 0 to 3 are done** (2026-12-30), step 3 without SpECTRE's own rows: the scaffolding and `CODE.md`
+**Steps 0 to 4 are done** (2026-12-30), steps 3 and 4 without SpECTRE's own rows: the scaffolding and `CODE.md`
 with the conventions and the checked literature; the spheres, the provider,
 the worldtube samples, their modes and the files; `Ψ₄` at finite radius with the ADM integrals and the radiated quantities;
-and the writer and the scripts for SpECTRE's CCE, which has not read a file
-of ours yet. The design lives in
+the writer and the scripts for SpECTRE's CCE, which has not read a file
+of ours yet; and the Bondi–Sachs data on the worldtube with the analytic
+worldtubes. The design lives in
 `CODE.md` from here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
 decided](#what-erik-decided), at the end); every other choice below is
 **(proposed)**.
@@ -338,10 +339,34 @@ tutorial; `CODE.md`, "SpECTRE's CCE as a reference".**)**
 - **Schwarzschild at rest:** `J = 0`, `β = 0`, `U = 0`, `R` the coordinate
   radius and `W = −2M/R²`, to roundoff.
 - **The linearised solution:** the worldtube values of `J, β, U, W` are
-  the analytic ones, with an error that is second order in the amplitude.
+  the analytic ones, with an error that is second order in the amplitude,
+  and third order in `J` and `H`, whose second-order term vanishes.
 - **Spin weights:** each quantity transforms with its stated weight under
   a rotation of the dyad.
 - **A rotated sphere grid** gives the same modes after rotating back.
+
+**(Done 2026-12-30:** 2482 assertions at one and at four threads. The
+formulas, their sources and the numbers are `CODE.md`, "The Bondi–Sachs
+data on the worldtube".**)** What it found:
+
+- **An independent reference agrees to `4·10⁻¹⁶`:** `test/helpers/
+  null_cone.jl` follows the null rays off the worldtube and differences in
+  `BigFloat`, with no formula of `src/bondi.jl` and no field equation.
+- **The papers have misprints,** listed in `CODE.md`, "Where the papers
+  disagree". The one that matters next: Moxon et al. (2020) have the wrong
+  sign in the `β` equation, Eqs. (52), (53) and (72b). It is `∂_r β =
+  +(r/8)(|∂_r J|² − (∂_r K)²)`, as Barkett et al. (2020) have it.
+- **The linearised solution's `W` for `ℓ = 3` is misprinted** in Barkett
+  et al. (2020), Eq. (140), and by the agent's reading two of the three
+  errors are in SpECTRE's `LinearizedBondiSachs` too. The corrected form
+  has a Ricci tensor of second order in the amplitude; the printed one, of
+  first. Nobody has been told.
+- **`Q` is two digits worse than the other fields** and needs `ℓ_max ≥ 20`
+  for a strongly displaced hole at a small radius.
+- **No radial derivative is a boundary value of the hierarchy:** step 5
+  takes `β, Q, U, W, H` and the coefficients `R`, `ðR/R`, `∂_u R/R`.
+- **The comparison with SpECTRE's `BondiCceRXXXX.h5`** is a script, tested
+  on a file made here, and has not run against SpECTRE.
 
 ## Step 5 — The null cone: grid and hypersurface solves
 
@@ -358,7 +383,9 @@ tutorial; `CODE.md`, "SpECTRE's CCE as a reference".**)**
   backend not thread-safe), and a filter that drops the top modes. The
   hierarchy's threading, if any, is over radial points between transforms.
 - **The hierarchy's right-hand sides** in the regularity-preserving form
-  of Moxon, Scheel and Teukolsky (2020).
+  of Moxon, Scheel and Teukolsky (2020), with the `β` equation's sign from
+  `CODE.md`. Step 4 checked only the `β` and `U` equations against its
+  reference; the others may have misprints too.
 - **An exponential radial filter.**
 
 **Accept:**
@@ -411,7 +438,8 @@ tutorial; `CODE.md`, "SpECTRE's CCE as a reference".**)**
 **Accept:**
 
 - **The linearised solution's news** is the analytic one, converging
-  spectrally.
+  spectrally. The news is `N = ∂_u (h₊ − i h×)`, of spin weight `−2`, which
+  is twice Barkett et al.'s and the conjugate in weight.
 - **The Teukolsky wave's strain** is the analytic one, from two worldtube
   radii.
 - **The gauge solutions** — the bouncing and the rotating hole, the gauge
