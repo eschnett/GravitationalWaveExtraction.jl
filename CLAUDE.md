@@ -64,6 +64,17 @@ And SpECTRE's Bondi–Sachs data on the worldtube against this package's:
 julia --project=test scripts/compare_bondi.jl WORLDTUBE.h5 DATA/R0100/BondiCceR0100.h5
 ```
 
+The hypersurface equations against exact solutions, at more resolutions than the suite has,
+and their cost:
+
+```bash
+julia --project=test --threads=6 scripts/check_cone.jl accuracy
+```
+
+```bash
+julia --project=test scripts/check_cone.jl cost
+```
+
 ## Rules and sharp edges
 
 - **Work on a branch** `claude/step-N-<slug>`. No merge into `main`, no push,
@@ -96,6 +107,11 @@ julia --project=test scripts/compare_bondi.jl WORLDTUBE.h5 DATA/R0100/BondiCceR0
   and the linearised solution's closed form mean.
 - **`∂_r β = +(r/8)(…)`:** Moxon et al. (2020), Eqs. (52), (53) and (72b), have the wrong
   sign (`CODE.md`, "Where the papers disagree").
+- **Take the `H` equation from `CODE.md`,** "The hierarchy": Moxon et al. (2020), Eqs. (66c) and
+  (67), have three misprints in it. A change to any hypersurface equation has to pass
+  `hypersurface_tests`' flat-space case; the bouncing hole does not see every term.
+- **`ð` in the hypersurface equations is at fixed `r`,** the grid's at fixed `y`:
+  `angular_at_r` and `angular_derivatives` in `src/cone.jl`.
 - **Take the linearised solution from `test/helpers/bondi_solutions.jl`,** not from the
   paper or SpECTRE, whose `W₃` is misprinted.
 - **SpacetimeMetrics' `boost(m, v)` moves the hole at `−v`.**
