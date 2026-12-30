@@ -5,6 +5,7 @@
 - [Origin](#origin)
 - [Step 0 — Scaffolding and conventions](#step-0--scaffolding-and-conventions)
 - [Step 1 — Spheres and worldtube data](#step-1--spheres-and-worldtube-data)
+- [Step 2 — Finite-radius `Ψ₄`](#step-2--finite-radius-ψ₄)
 
 ## Origin
 
@@ -80,3 +81,41 @@ The formulas and the measured numbers are in `CODE.md`, "The worldtube data".
 - The file's layout, and that `t` is in every dataset's rows.
 - A restart compares times exactly. A file never overwrites another, and a last
   row that only some datasets have is left out with a warning.
+
+## Step 2 — Finite-radius `Ψ₄`
+
+**2026-12-30.** `Ψ₄` pointwise and in modes, the ADM integrals, and the radiated
+energy and momenta. The design came from TreeGeneralizedHarmonic's `CODE.md`,
+"The waveform". The formulas and the numbers are in `CODE.md`, "`Ψ₄` at finite
+radius".
+
+**The convention is fixed:** `Ψ₄ = −∂_t² (h₊ − i h×)`, measured on the Teukolsky
+wave. It is the sign step 0 inferred from Moxon et al. (2020), whose tetrad turned
+out to be this one at leading order.
+
+**What it found:**
+
+- **WeylScal4's Gram–Schmidt starts from `e_φ`,** not from `r̂`, by its source. The
+  design's "Gram–Schmidt from `r̂`, as WeylScal4 builds it" says both; WeylScal4 was
+  followed.
+- **The Teukolsky wave's other modes are not all at roundoff,** as `PLAN.md` asks.
+  The wave solves the equations to first order only, so its `m = 0`, even modes
+  are there at second order in the amplitude. The tests assert that scaling, and
+  roundoff for the rest. The same holds pointwise against the Riemann tensor.
+- **The linearised ADM integrals have no `1/R` error on Kerr-Schild holes.**
+  `PLAN.md` asks for the `1/R` approach; the integrals with the physical metric
+  have one, and both forms are there.
+- **SpacetimeMetrics' `boost(m, v)` moves the hole at `−v`.** A momentum of the wrong
+  sign in the first run of the tests was the test's.
+- **The Riemann tensor takes 55 s to compile** for each type of metric, on top of the
+  second derivatives' 25. The tests hide the type, `test/helpers/opaque.jl`, which
+  makes it once for the suite; step 1's tests of the second kind do so too.
+
+**Proposed by step 2:**
+
+- The modes are transformed at the sphere's own `ℓ_max` and cut to `ℓ ≤ 8`.
+- The ADM integrals have two forms, `:linear` the default, are taken from the
+  `(0, 0)` mode, and are about the sphere's centre, not the coordinates' origin.
+- The radiated quantities are integrated by the trapezoidal rule, and
+  `RadiatedIntegrals` is a mutable struct advanced by `push!`.
+- Nothing of this layer is written to a file yet.

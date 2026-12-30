@@ -72,6 +72,14 @@ A new test file is `test/<name>_tests.jl`, listed in `TEST_FILES` in
   numbers without an error, even under a lock (`CODE.md`, "Known limitations").
 - **A provider's derivative index is last,** `∂g[a, b, i] = ∂_i g_ab`, and
   TreeGeneralizedHarmonic's pointwise algebra has it first.
+- **`Ψ₄ = −∂_t² (h₊ − i h×)`,** and it uses the vacuum equations: on a metric that
+  solves them only approximately it is off by half the Ricci tensor.
+- **`radial_triad`'s `e_r` is not the sphere's unit normal** (`CODE.md`, "The tetrad
+  and `Ψ₄`").
+- **SpacetimeMetrics' `boost(m, v)` moves the hole at `−v`.**
+- **Wrap a metric in `OpaqueMetric`** (`test/helpers/opaque.jl`) before asking for
+  its second derivatives or its Riemann tensor in a test: 80 s of compiling
+  otherwise, for each type of metric.
 - **FastSphericalHarmonics looks unused** in `src/`; loading it is what makes
   the transforms exist.
 

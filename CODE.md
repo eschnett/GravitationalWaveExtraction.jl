@@ -1,9 +1,10 @@
 # TreeWaveExtract — Design
 
-**Status.** Steps 0 and 1 of `PLAN.md`: the conventions, and [the worldtube
-data](#the-worldtube-data), the first of the three layers under [The
-design](#the-design). The other two are planned, not built; `PLAN.md` says
-which step builds what, and `HISTORY.md` who decided it and when.
+**Status.** Steps 0 to 2 of `PLAN.md`: the conventions, [the worldtube
+data](#the-worldtube-data) and [`Ψ₄` at finite radius](#ψ₄-at-finite-radius),
+the first two of the three layers under [The design](#the-design). The third is
+planned, not built; `PLAN.md` says which step builds what, and `HISTORY.md` who
+decided it and when.
 
 **Contents**
 
@@ -25,6 +26,12 @@ which step builds what, and `HISTORY.md` who decided it and when.
   - [The sampled quantities](#the-sampled-quantities)
   - [The modes of the worldtube data](#the-modes-of-the-worldtube-data)
   - [The worldtube file](#the-worldtube-file)
+- [`Ψ₄` at finite radius](#ψ₄-at-finite-radius)
+  - [The slice's curvature](#the-slices-curvature)
+  - [The tetrad and `Ψ₄`](#the-tetrad-and-ψ₄)
+  - [The modes of `R Ψ₄`](#the-modes-of-r-ψ₄)
+  - [The ADM integrals](#the-adm-integrals)
+  - [The radiated energy and momenta](#the-radiated-energy-and-momenta)
 - [Where the papers disagree](#where-the-papers-disagree)
 - [SpECTRE's analytic test solutions](#spectres-analytic-test-solutions)
 - [Tests](#tests)
@@ -257,18 +264,41 @@ The derivative at fixed Bondi radius is
 
 ### Strain, news and `Ψ₄`
 
-**To be fixed in step 2 against the Teukolsky wave.** The convention aimed at:
-
 - **`h = h₊ − i h×`, of spin weight `−2`,** with `h₊ = ½ (h_θ̂θ̂ − h_φ̂φ̂)` and
   `h× = h_θ̂φ̂` the transverse-traceless perturbation in the orthonormal frame
   `(e_θ, e_φ)`, times `r`. With the dyad above `J̄ = h₊ − i h×` at first order
   **(checked** as algebra**)**, so `h` is `J̄`'s `1/r` coefficient, as in
   SpECTRE.
-- **`Ψ₄ = −∂_t² h` or its negative,** to be fixed in step 2. Moxon et al.
-  (2020) have `r Ψ₄ → −∂_u H̄⁽¹⁾`, Eq. (94), and the news `N = H̄⁽¹⁾` in a
-  Bondi–Sachs frame, Eq. (42) at `β⁽⁰⁾ = 0`, which would be `Ψ₄ = −∂_u² h`, with their
-  tetrad, Eq. (81). It is `h` and not `h̄` on the right: `Ψ₄` has spin weight
-  `−2`, as `h₊ − i h×` has, and `h̄` has `+2`.
+- **`Ψ₄ = C_abcd k^a m̄^b k^c m̄^d`** with `k = (ν − e_r)/√2`, `m = (e_θ + i e_φ)/√2`,
+  `ν` the slice's future unit normal and `(e_r, e_θ, e_φ)` right-handed and
+  orthonormal. The Riemann tensor has the sign of `[∇_c, ∇_d] V^a = R^a_bcd V^b`.
+  This is Ruiz et al. (2008), Eqs. (3.1) and (3.2), and the Einstein Toolkit's
+  WeylScal4.
+- **`Ψ₄ = −∂_t² h` for an outgoing wave far out,** and so
+  `r Ψ₄ → −∂_u² h`, where `h` has its factor `r`. It is Ruiz et al., Eq. (3.3).
+
+**How the sign was established.** By measurement, on the Teukolsky wave
+(`psi4_tests`), and it agrees with the algebra: in the transverse-traceless
+gauge `E_ij = −½ ∂_t² h_ij`, `m̄^i m̄^j h_ij = h₊ − i h×`, and for an outgoing wave
+the magnetic part contributes as much again.
+
+- `R Ψ₄ + ∂_t² (R h)`, `h` read off the metric at the same radius and differenced
+  in time, is `3.5·10⁻⁴, 2.2·10⁻⁵, 1.4·10⁻⁶, 7.6·10⁻⁸` of the amplitude at
+  `R = 5, 10, 20, 40`: it falls as `R⁻⁴`. `R h` itself is off its limit,
+  `¾ sin²θ F⁗(t − R)`, by `O(1/R)`.
+- The `(2, 0)` mode agrees with the wave's analytic one at finite radius
+  ([below](#the-modes-of-r-ψ₄)).
+
+**Moxon et al. (2020) have the same sign,** `r Ψ₄ → −∂_u H̄⁽¹⁾`, Eq. (94), with
+the news `N = H̄⁽¹⁾` of Eq. (42) at `β⁽⁰⁾ = 0`. Their tetrad, Eq. (81), is in flat
+space
+
+    n = √2 (∂_u − ½ ∂_r) = (∂_t − ∂_r)/√2,     m = −q/(√2 r) = (e_θ + i e_φ)/√2
+
+(`∂_r` at fixed `u` is `∂_t + ∂_r` at fixed `t`). So their `n` and `m` are `k` and
+`m` here at leading order, and no factor or phase has to be converted at scri⁺.
+At finite radius the tetrads differ, theirs being along the null cones and this
+one along the slice and the coordinate radius.
 
 ## The worldtube data
 
@@ -448,6 +478,216 @@ hole.) A run of `5000 M` sampled every `M/8` at `ℓ_max = 20` makes 12 GB a
 sphere. The lapse and the shift are 29 % of it, and the modes of negative `m`,
 which the fields' reality makes redundant, nearly half.
 
+## `Ψ₄` at finite radius
+
+From the second kind of provider, on the spheres of the worldtube data. Below,
+`D` is the covariant derivative of `γ_ij`, `Γ` its connection, and indices are
+moved with `γ_ij`.
+
+### The slice's curvature
+
+`curvature(jet)` returns `γ_ij, γ^ij, K_ij, ∂_k K_ij, R_ij, E_ij, B_ij` at a point.
+
+- **The extrinsic curvature** has the sign of numerical relativity, as
+  SpacetimeMetrics' and TreeGeneralizedHarmonic's:
+
+      S_ij = ∂_t γ_ij − ∂_i β_j − ∂_j β_i + β^k (∂_i γ_jk + ∂_j γ_ik − ∂_k γ_ij)
+      K_ij = −S_ij/(2α),     ∂_m K_ij = −∂_m S_ij/(2α) − K_ij ∂_m α/α
+
+  with `β_i = g_ti`, `∂_m α` and `∂_m β^k` as [for the sampled
+  quantities](#the-sampled-quantities), and `∂_m S_ij` by the product rule from
+  `∂_m ∂_t γ_ij`, `∂_m ∂_i β_j` and `∂_m ∂_k γ_ij`.
+- **The spatial Ricci tensor** is Baumgarte and Shapiro's form (*Numerical
+  Relativity*, 2010; the equation's number was not looked up):
+
+      R_ij = ½ γ^kl (∂_i ∂_l γ_kj + ∂_k ∂_j γ_il − ∂_i ∂_j γ_kl − ∂_k ∂_l γ_ij)
+             + γ^kl (Γ^m_il Γ_mkj − Γ^m_ij Γ_mkl)
+
+- **The electric and the magnetic part** of the Weyl tensor, `C_iajb ν^a ν^b` and
+  its dual's, by the equations of Gauss and Codazzi:
+
+      E_ij = R_ij + K K_ij − K_ik K^k_j
+      B_ij = ε_(i^kl D_k K_l)j,     ε_xyz = √γ
+
+**`E_ij` uses the vacuum equations.** Without them it has `− R_ab` of the
+spacetime, whose `∂_t² g` no provider has. `B_ij` does not need them where it is
+contracted with `m̄^i m̄^j`.
+
+### The tetrad and `Ψ₄`
+
+`radial_triad(γ, n)` orthonormalises, by Gram–Schmidt with `γ_ij` and in this
+order, the contravariant vectors
+
+    v₁ = (−n_y, n_x, 0) → e_φ,     v₂ = n → e_r,
+    v₃^a = √γ γ^ad [dbc] e_φ^b e_r^c → e_θ
+
+with `n` the coordinate direction from the sphere's centre. It is WeylScal4's
+tetrad (`WeylScal4.m`, `va`, `vb`, `vc`), that of Baker, Campanelli and Lousto.
+**It starts from `e_φ`,** not from `r̂` as TreeGeneralizedHarmonic's `CODE.md` can
+be read. So `e_φ` is along the circles of constant `θ`, `e_r` is not the
+sphere's normal, and at the poles there is no triad; the grid has no point there.
+
+    k = (ν − e_r)/√2,     m = (e_θ + i e_φ)/√2,     ν^a = (1, −β^i)/α
+    Ψ₄ = C_abcd k^a m̄^b k^c m̄^d = (E_ij − i B_ij) m̄^i m̄^j
+
+The second form follows from `C(e_r, m̄, e_r, m̄) = E(m̄, m̄)`, which is the
+trace-freeness of `C`, and `C(ν, m̄, e_r, m̄) = i B(m̄, m̄)`, which is Codazzi's
+equation with `e_r × m̄ = i m̄`. `psi4(jet, n)` is `Ψ₄` at a point and `psi4(sample)`
+on a sphere.
+
+- **On a boosted, spinning and displaced Kerr hole,** at `10 M`, it agrees with
+  SpacetimeMetrics' Riemann tensor contracted with the same `k` and `m̄` to
+  `2.0·10⁻¹⁸`, where `Ψ₄` is up to `4.8·10⁻⁴` and the Riemann tensor `5.0·10⁻³`.
+  The Weyl and the Riemann tensor have the same contraction with these null
+  vectors, in vacuum or not.
+- **On a metric that is not vacuum** it is off by `½ R_ab m̄^a m̄^b`, by Gauss's
+  equation. On the Teukolsky wave, a solution to first order in its amplitude
+  `a`, the difference is that to `10⁻¹⁵` of `Ψ₄`, and of second order:
+
+  | `a` | largest `Ψ₄` | against the Riemann tensor | less `½ R_ab m̄^a m̄^b` |
+  |---|---|---|---|
+  | 1e-1 | 1.57e-1 | 2.821e-5 | 1.1e-16 |
+  | 1e-2 | 1.57e-2 | 2.825e-7 | 1.1e-17 |
+  | 1e-3 | 1.57e-3 | 2.826e-9 | 9.2e-19 |
+
+### The modes of `R Ψ₄`
+
+`psi4_modes(sample; lmax = 8)` is the spin `−2` transform of `R Ψ₄`, `R` the
+sphere's coordinate radius, up to `ℓ = 8`.
+
+**The transform is at the sphere's own `ℓ_max`, and its result is cut**
+**(proposed)**. The transform interpolates, so what lies above the sphere's
+`ℓ_max` is aliased into every mode, the low ones too: the sphere has to resolve
+the field and not only the modes reported. A worldtube's `16` to `24` does; `8`
+does not. The error of the modes `ℓ ≤ 8` for the hole above, `2.3 M` off the
+centre of a sphere of `10 M`, largest mode `4.7·10⁻³`:
+
+| `ℓ_max` | 8 | 12 | 16 | 20 | 24 | 28 |
+|---|---|---|---|---|---|---|
+| error | 3.9e-6 | 2.0e-9 | 1.8e-12 | 1.2e-14 | 8.8e-17 | 3.1e-18 |
+
+**The Teukolsky wave** has `Ψ₄ = −½ ḧ₊ + ½ (∂_r + 1/r) ḣ₊ − (3 sin²θ/4r) Ḃ`
+exactly to first order in `a` at any radius, with `h₊ = 3 sin²θ (C − A/2)` and
+Teukolsky's radial functions `A, B, C`. That is a `(2, 0)` mode alone. At
+`R = 4` and `ℓ_max = 12`, errors over `a`:
+
+| `a` | `(2, 0)` against the analytic | `(4, 0), (6, 0), (8, 0)` | all others |
+|---|---|---|---|
+| 1e-3 | 3.05e-5 | 3.02e-6 | 2.6e-15 |
+| 1e-4 | 3.03e-6 | 3.01e-7 | 2.9e-15 |
+| 1e-5 | 3.03e-7 | 3.01e-8 | 4.7e-15 |
+
+The first two columns are the wave's second order, not the package's error.
+Tilted by `rotate`, the wave has the rotated modes `m = −2 … 2`, to `8.6·10⁻⁶` of
+`a` at `a = 10⁻⁵`, where the mode is `16`.
+
+### The ADM integrals
+
+`adm_integrals(sample; form)` takes a sample of either kind and returns the
+energy, the momentum and the angular momentum, about the sphere's centre
+**(proposed)**. The energy is the ADM mass in the sense of `γM`.
+
+    E   = (1/16π) ∮ e R² dΩ,     P_i = (1/8π) ∮ p_i R² dΩ,
+    J_i = (1/8π) ∮ [ijk] R n_j p_k R² dΩ
+
+- **`form = :linear`,** the default **(proposed)**, has the integrands of the
+  theory linearised in `h_ab = g_ab − η_ab`, indices moved with `δ_ij`:
+
+      e = n_i (∂_j h_ij − ∂_i h_jj)
+      p_i = (κ_ij − δ_ij κ_kk) n_j,     κ_ij = −½ (∂_t h_ij − ∂_i h_tj − ∂_j h_ti)
+
+- **`form = :physical`** has the metric and the extrinsic curvature themselves:
+
+      e = √γ γ^ij γ^kl (∂_j γ_ik − ∂_k γ_ij) n_l,     p_i = √γ (K_i^j − δ_i^j K) n_j
+
+They are the textbook ADM expressions; the check of the factors and signs is the
+holes below.
+
+**The integral is `√(4π)` times the integrand's `(0, 0)` mode,** at the sphere's
+`ℓ_max`. The integrand is formed at the points, so what counts is its own part
+above `ℓ_max`. For a hole boosted by `v = 0.37` and `2.3 M` off the centre of a
+sphere of `10 M` the energy's error is, in the linear form:
+
+| `ℓ_max` | 4 | 8 | 12 | 16 | 20 |
+|---|---|---|---|---|---|
+| error | 1.4e-5 | 2.0e-8 | 2.4e-11 | 2.2e-14 | 2.2e-16 |
+
+**The linear form is exact on Kerr-Schild holes, at every radius.** A Kerr-Schild
+metric solves the linearised vacuum equations, for which these are conserved.
+Static, spinning with a tilted axis, and boosted and displaced, from `10 M` to
+`80 M`, `E = γM`, `P = γMv`, `J = aM` along the axis and `J = d × P` come out to
+`7·10⁻¹⁶`, `J` relative to `R`. In other coordinates it has a `1/R` error too.
+
+**The physical form approaches them as `1/R`.** The static hole gives
+`M (1 + 2M/R)^(−1/2)`. The errors, in units of `M` and `M²`, of a static hole and
+of the boosted, displaced one, for `P` and `J` the length of the error:
+
+| `R/M` | static `E` | boosted `E` | boosted `P` | boosted `J` |
+|---|---|---|---|---|
+| 10 | −0.0871 | −0.1181 | 0.0522 | 0.00595 |
+| 20 | −0.0465 | −0.0633 | 0.0275 | 0.00383 |
+| 40 | −0.0241 | −0.0331 | 0.0143 | 0.00214 |
+| 80 | −0.0123 | −0.0169 | 0.00735 | 0.00113 |
+| 160 | −0.0062 | −0.0086 | 0.00373 | 0.00058 |
+
+The angular momentum of a stationary hole about its axis is exact in this form
+too. That `J` converges for the boosted hole is measured, not general: in
+coordinates without the parity conditions of Regge and Teitelboim it need not.
+
+### The radiated energy and momenta
+
+`radiated_flux(lmax, I1, I2)` has the rates, from the modes `A_lm` of `R Ψ₄` and
+their time integrals `I1 = ∫ A dt` and `I2 = ∫ I1 dt`, after Ruiz et al. (2008):
+
+    dE/dt   = (1/16π) Σ |I1_lm|²                                            (3.8)
+    dP₊/dt  = (1/8π) Σ I1_lm (a_lm Ī1_l,m+1 + b_l,−m Ī1_l−1,m+1
+                              − b_l+1,m+1 Ī1_l+1,m+1),   P₊ = P_x + i P_y   (3.14)
+    dP_z/dt = (1/16π) Σ I1_lm (c_lm Ī1_lm + d_lm Ī1_l−1,m + d_l+1,m Ī1_l+1,m) (3.15)
+    dJ_x/dt = (1/32π) Σ Im[I2_lm (f_lm Ī1_l,m+1 + f_l,−m Ī1_l,m−1)]          (3.22)
+    dJ_y/dt = −(1/32π) Σ Re[I2_lm (f_lm Ī1_l,m+1 − f_l,−m Ī1_l,m−1)]         (3.23)
+    dJ_z/dt = (1/16π) Σ m Im[I2_lm Ī1_lm]                                    (3.24)
+
+    a_lm = √((l−m)(l+m+1))/(l(l+1)),     c_lm = 2m/(l(l+1))           (3.16), (3.18)
+    b_lm = (1/2l) √((l−2)(l+2)(l+m)(l+m−1)/((2l−1)(2l+1)))                  (3.17)
+    d_lm = (1/l) √((l−2)(l+2)(l−m)(l+m)/((2l−1)(2l+1)))                     (3.19)
+    f_lm = √((l−m)(l+m+1))                                                  (3.25)
+
+`Im` is the real number here; the paper writes `Im(a + ib) = ib`, which is where
+its factors of `i` and signs in (3.22) and (3.24) come from. The sum stops at the
+modes' `ℓ_max`, terms with a mode above it included. `I1 = −∂_t h` and `I2 = −h`,
+and the common sign drops out.
+
+- **The sums are the integrals over the sphere** to `10⁻¹³`, on random modes up to
+  `ℓ = 5`: `E`, `P` and `J_z` against integrals on a grid fine enough for the
+  products, and `J_x`, `J_y` by rotating the wave.
+
+**`RadiatedIntegrals` runs them in time,** by the trapezoidal rule throughout
+**(proposed)**; `push!(r, modes)` advances by one sample. Its fields are its whole
+state, plain numbers and vectors, 4 kB at `ℓ_max = 8`, and its constructor takes
+them back: a run continued from them is the uninterrupted one to the bit.
+
+- **The step:** the rule takes a frequency `ω` down by `(ωδ)²/12` an integration,
+  so `E` and `P` are low by `(ωδ)²/6` and `J` by `(ωδ)²/4`. A Gaussian pulse of
+  `ω = 0.8`, whose integrals are closed forms, has its energy low by
+  `3.3 %, 0.83 %, 0.21 %, 0.05 %` at `δ = 1/2, 1/4, 1/8, 1/16`, and `J` by `1.1 %`
+  at `1/4`. The worldtube's cadence of `M/8` is the one to use, not `M/4`.
+- **The waves have to be absent at the start.** A constant missed in `I1` makes `I2`
+  and so `J` drift, and what a binary's initial data radiate is in the sums.
+- **The Teukolsky wave's energy** is `(3/40) (a/48)² λ √(π/2) 10395 = 0.4241 a² λ`,
+  from its strain. From `Ψ₄` at `R = 10, 20, 40`, with a step of `1/64`, it is low
+  by `2.3·10⁻³`, `9.8·10⁻⁴` and `6.4·10⁻⁴`: `0.18 (λ/R)²`, and `5·10⁻⁴` of the step.
+
+**The cost** a sphere, on an M-series laptop at one thread, without the provider:
+
+| `ℓ_max` | `psi4` | `psi4_modes` | `adm_integrals` |
+|---|---|---|---|
+| 8 | 0.33 ms | 0.45 ms | 0.8 ms |
+| 16 | 1.3 ms | 1.5 ms | 1.6 ms |
+| 24 | 2.6 ms | 2.8 ms | 1.5 ms |
+
+A `push!` takes 2 µs. Nothing here is written to a file; that waits for the
+solver's step.
+
 ## Where the papers disagree
 
 What is followed where a source is inconsistent with itself or another. A
@@ -470,6 +710,8 @@ step that transcribes a formula adds its findings here.
   journal's notice. arXiv v2 is dated 2021-08-20, after it. Use v2 or the
   corrected journal version, not arXiv v1; whether v2 has every correction was
   not compared.
+- **The angular momentum in Ruiz et al. (2008)** has `Im(a + ib) = ib`, stated only
+  after Eq. (3.25). Read with the usual `Im`, Eqs. (3.22) and (3.24) are imaginary.
 - **The Teukolsky wave** in Moxon et al. (2023), Sec. V, is misprinted: `A`
   lacks a factor of three, and the last terms of `A` and of `B` have `∂_u F`
   where the dimensions need `F`. TreeGeneralizedHarmonic's `src/teukolsky.jl`
@@ -492,18 +734,24 @@ same name is regular at the origin and has another profile.
 
 `test/runtests.jl` runs every file of its list, or the files named as
 arguments; it has no tiers and does not use TreeAMR's shared test code
-**(proposed)**. The suite takes 45 seconds.
+**(proposed)**. The suite takes about two minutes, 90 s of them to compile
+SpacetimeMetrics' second derivatives and its Riemann tensor. The tests hide the
+metric's type from both behind `test/helpers/opaque.jl`, so that they compile once
+and not for each type of metric.
 
 - **`package_tests`:** the public names, the package loads the transforms'
   backend itself, the round trip, the signature of the tests' metrics.
 - **`conventions_tests`:** everything marked (checked) above.
 - **`sample_tests`:** the spheres, the providers and the sampled quantities,
-  against `BigFloat` differences. Of its 30 s, 23 compile SpacetimeMetrics'
-  second derivatives, for one type of metric.
+  against `BigFloat` differences.
 - **`modes_tests`:** the names, the closed form of a static hole, the decay and
   the convergence, the transforms from several tasks. The last says something
   only on several threads.
 - **`file_tests`:** the round trip, the layout, restarts, crashes, refusals.
+- **`psi4_tests`:** `Ψ₄` against the Riemann tensor and against the Teukolsky wave,
+  its sign, its modes and the energy it carries.
+- **`adm_tests`:** the integrals on Kerr-Schild holes.
+- **`radiation_tests`:** the mode sums and the running integrals.
 
 SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 
@@ -535,9 +783,14 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
   than the last row is accepted, since the file does not know the cadence. A
   restart time that differs from a row's by rounding leaves two rows next to
   each other: a solver has to pass the time it wrote.
-- **SpacetimeMetrics has no Teukolsky wave.** It is `src/teukolsky.jl` in
-  TreeGeneralizedHarmonic, on which this package cannot depend. Step 2 needs a
-  copy in the tests, or the wave moved to SpacetimeMetrics.
+- **SpacetimeMetrics has no Teukolsky wave.** `test/helpers/teukolsky.jl` is a copy
+  of TreeGeneralizedHarmonic's, on which this package cannot depend. It goes when
+  the wave moves to SpacetimeMetrics.
+- **`Ψ₄` cannot be formed from a worldtube file,** which has no `∂_r² g`. It is
+  computed where the provider is.
+- **`Ψ₄` at finite radius has the errors of its tetrad and its radius,** `O(M/R)`:
+  the coordinate radius for the areal one, and `t` for the retarded time. Nothing
+  here corrects them.
 - **HDF5 is bounded at 0.17,** as in TreeAMR and TreeGeneralizedHarmonic, with
   which the package has to resolve; 0.18 is released.
 
@@ -586,6 +839,12 @@ pages, unless marked.
   40, 1705 (2008), [arXiv:0707.4654](https://arxiv.org/abs/0707.4654). The
   journal printed "Multiple expansions" in the title; a one-page item at 40,
   2467 (2008) has it as here, and its content was not seen.
+- J. Baker, M. Campanelli, C. O. Lousto, "The Lazarus project: A pragmatic
+  approach to binary black hole evolutions", Phys. Rev. D 65, 044001 (2002),
+  [arXiv:gr-qc/0104063](https://arxiv.org/abs/gr-qc/0104063). Its tetrad was not
+  read there, only in WeylScal4.
+- The Einstein Toolkit's WeylScal4, `WeylScal4/m/WeylScal4.m` in
+  `einsteintoolkit/einsteinanalysis` on Bitbucket, `master`, read on 2026-12-30.
 - C. Reisswig, D. Pollney, "Notes on the integration of numerical relativity
   waveforms", Class. Quantum Grav. 28, 195015 (2011),
   [arXiv:1006.1632](https://arxiv.org/abs/1006.1632).
