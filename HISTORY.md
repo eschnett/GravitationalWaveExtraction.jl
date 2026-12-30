@@ -11,6 +11,7 @@
 - [Step 5 — The null cone: grid and hypersurface solves](#step-5--the-null-cone-grid-and-hypersurface-solves)
 - [Step 6 — Evolution in retarded time](#step-6--evolution-in-retarded-time)
 - [The normal-based tetrad for `Ψ₄`](#the-normal-based-tetrad-for-ψ₄)
+- [Step 7 — Scri⁺: gauge, news, strain, Weyl scalars](#step-7--scri-gauge-news-strain-weyl-scalars)
 
 ## Origin
 
@@ -289,3 +290,56 @@ tetrad and `Ψ₄`".
 
 **Proposed:** `e_φ` along the coordinate `φ` direction in both tetrads, and `Psi4Modes` without a
 record of its tetrad.
+
+## Step 7 — Scri⁺: gauge, news, strain, Weyl scalars
+
+**2026-12-30.** The partially flat gauge, the inertial time, the strain, the news and `Ψ₄ … Ψ₀`
+at scri⁺, their file, `extract_waveform` from a worldtube file to a waveform file, and the
+scripts. The formulas and the numbers are in `CODE.md`, from "The partially flat gauge" on. With
+it milestone W4 is met on analytic worldtubes.
+
+**The gauge transformation was derived and then checked against null rays** from the same
+worldtube with its points called by other, moving angles: all eight quantities agree to the rays'
+accuracy, and did so the first time. Moving coordinates make no news: `3·10⁻⁷` in flat space on
+the wavy surface, `2·10⁻⁸` on the moving holes.
+
+**What it found:**
+
+- **More misprints.** `Ψ₀` in the partially flat gauge has `⅛` for the printed `¼`: flat space
+  has `Ψ₀ = 1.9` with the latter and `3·10⁻⁸` with the former. The `3/2` that SpECTRE has against
+  both papers is right. M(B3) and M23's list of the transformation have several. SpECTRE's code
+  has none of them.
+- **The transformation is one of the sphere alone at fixed `y`,** so that `Ĥ` needs no radial
+  derivative.
+- **The map's Cartesian components must not be filtered:** the last vector harmonics are cut in
+  half, and the evolution is unstable. The generator of the map is filtered instead, as a field
+  of spin 1.
+- **The filter has to leave `H` alone at scri⁺,** or `J` drifts there.
+- **Runge–Kutta's error in a rotation depended on the latitude,** and made the news of holes in
+  rotating coordinates grow, until the map's equation was made linear in the evolved vector.
+- **The three Bianchi identities for `Ψ₂, Ψ₁, Ψ₀` test the worldtube too:** a solution to first
+  order only violates them at second. A pulse on a flat worldtube is an exact nonlinear solution
+  for a while, and is what they are tested on.
+- **The cubic ansatz' transient** decays by `e` in `1.2 R` in this gauge as well.
+
+**Proposed by step 7:**
+
+- `∂_rJ` and `∂_rβ` in the transformation are the worldtube's, not the cone's.
+- `V` is filtered as a field of spin 1; `H` keeps its values at both ends of the cone in this
+  gauge, by a new function `keeps_ends` of a gauge.
+- `flatten_scri` for a first cone with `J ≠ 0` at scri⁺, by Newton's method; a `J` above `10⁻³`
+  there is refused.
+- The inertial time starts as the worldtube's `t`, and the angles as its angles; nothing is fixed
+  of the BMS frame.
+- Rows at uniform inertial time from the first cone's on, by polynomials of degree 5 through six
+  cones; a row waits for three cones after it.
+- The names and the layout of the waveform file, seven datasets with the columns of the worldtube
+  file.
+- `extract_waveform` and its defaults: the file's `ℓ_max`, 12 radial points, output to `ℓ = 8`,
+  steps of two samples, a row a step, a checkpoint every 200 steps beside the output. It
+  continues by itself if it finds one.
+- `save_checkpoint` has a keyword `also`, for what an observer keeps.
+- `bianchi_residuals` with seven identities, products on a finer grid, and the size of the terms.
+- `scripts/compare_spectre.jl` is new, beside `compare_strain.jl`, which is about the Teukolsky
+  wave alone.
+- `ðů`, which SpECTRE writes too, is not written.

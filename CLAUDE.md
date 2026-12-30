@@ -82,6 +82,26 @@ a part that can be named alone (`long`, `noise` and `steplimit` take up to 20 mi
 julia --project=test --threads=6 scripts/check_evolution.jl
 ```
 
+A waveform from a worldtube file, which goes on from its checkpoint when it is run again (`CODE.md`,
+"How to extract a waveform"):
+
+```bash
+julia --project=. scripts/extract_waveform.jl WORLDTUBE.h5 WAVEFORM.h5
+```
+
+And against SpECTRE's for the same worldtube:
+
+```bash
+julia --project=test scripts/compare_spectre.jl CharacteristicExtractReduction.h5 WAVEFORM.h5 100
+```
+
+The gauge and the waveform at more resolutions than the suite has, in parts that can be named alone
+(`news`, `transient` and `long` take 5 to 10 minutes each):
+
+```bash
+julia --project=test --threads=6 scripts/check_scri.jl
+```
+
 ## Rules and sharp edges
 
 - **Work on a branch** `claude/step-N-<slug>`. No merge into `main`, no push,
@@ -121,6 +141,11 @@ julia --project=test --threads=6 scripts/check_evolution.jl
 - **`J` at `y = −1` is set to the worldtube's after each step.** A gauge that changes `J` there has
   to define `boundary_J` along with `inner_boundary` and `outer_boundary!` (`CODE.md`, "What a
   gauge can change").
+- **`a` and `b` of the partially flat gauge are not spin-weighted fields:** never transform them, only
+  products in which the dyad at the other point cancels.
+- **Do not filter the map `directions`.** Its generator is filtered, as a field of spin 1 (`CODE.md`,
+  "The filter and the map").
+- **`Ψ₀` and the gauge transformation are misprinted in both papers;** take them from `CODE.md`.
 - **The linearised solution's `u` is `t − r`,** and the evolution's is the worldtube's `t`.
 - **`ð` in the hypersurface equations is at fixed `r`,** the grid's at fixed `y`:
   `angular_at_r` and `angular_derivatives` in `src/cone.jl`.

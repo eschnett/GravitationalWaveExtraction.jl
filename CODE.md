@@ -1,15 +1,16 @@
 # TreeWaveExtract — Design
 
-**Status.** Steps 0 to 6 of `PLAN.md`: the conventions, [the worldtube
+**Status.** Steps 0 to 7 of `PLAN.md`: the conventions, [the worldtube
 data](#the-worldtube-data) and [`Ψ₄` at finite radius](#ψ₄-at-finite-radius),
 the first two of the three layers under [The design](#the-design); [the worldtube
 files for SpECTRE](#spectres-cce-as-a-reference), on which SpECTRE itself has not run;
-and of the third layer its boundary, [the Bondi–Sachs data on the
+and the third layer: [the Bondi–Sachs data on the
 worldtube](#the-bondisachs-data-on-the-worldtube), [the hypersurface equations on a
-null cone](#the-null-cone) and [the evolution from cone to
-cone](#the-evolution-in-retarded-time). The extraction at scri⁺ is
-planned, not built; `PLAN.md` says which step builds what, and
-`HISTORY.md` who decided it and when.
+null cone](#the-null-cone), [the evolution from cone to
+cone](#the-evolution-in-retarded-time), [the partially flat
+gauge](#the-partially-flat-gauge) and [the waveform at scri⁺](#the-waveform-at-scri). It has not
+seen a worldtube of the solver's yet. [How to extract a waveform](#how-to-extract-a-waveform) is for a
+user. `PLAN.md` says which step builds what, and `HISTORY.md` who decided it and when.
 
 **Contents**
 
@@ -62,12 +63,28 @@ planned, not built; `PLAN.md` says which step builds what, and
   - [What a gauge can change](#what-a-gauge-can-change)
   - [The checkpoint](#the-checkpoint)
   - [What was measured of the evolution](#what-was-measured-of-the-evolution)
+- [The partially flat gauge](#the-partially-flat-gauge)
+  - [The map of the sphere](#the-map-of-the-sphere)
+  - [The interpolation on the sphere](#the-interpolation-on-the-sphere)
+  - [The worldtube's data in the new angles](#the-worldtubes-data-in-the-new-angles)
+  - [The filter and the map](#the-filter-and-the-map)
+  - [The first cone](#the-first-cone)
+- [The waveform at scri⁺](#the-waveform-at-scri)
+  - [The inertial time and the frame](#the-inertial-time-and-the-frame)
+  - [The strain and the news](#the-strain-and-the-news)
+  - [The Weyl scalars](#the-weyl-scalars)
+  - [Uniform inertial time](#uniform-inertial-time)
+  - [The identities among the outputs](#the-identities-among-the-outputs)
+  - [The waveform file](#the-waveform-file)
+  - [What was measured of the waveform](#what-was-measured-of-the-waveform)
+- [How to extract a waveform](#how-to-extract-a-waveform)
 - [The analytic worldtubes](#the-analytic-worldtubes)
 - [SpECTRE's CCE as a reference](#spectres-cce-as-a-reference)
   - [SpECTRE's worldtube file](#spectres-worldtube-file)
   - [The writer](#the-writer)
   - [The reference run](#the-reference-run)
   - [How SpECTRE forms the Bondi–Sachs data](#how-spectre-forms-the-bondisachs-data)
+  - [SpECTRE's waveform](#spectres-waveform)
 - [Where the papers disagree](#where-the-papers-disagree)
 - [SpECTRE's analytic test solutions](#spectres-analytic-test-solutions)
 - [Tests](#tests)
@@ -940,9 +957,9 @@ The hypersurface equations of Moxon et al. (2020) in `y`, each integrated from `
 - **The hierarchy takes `β, Q, U, W, H` and `R, ∂_u R`,** and no radial derivative; it forms
   `ðR` itself ([below](#the-hierarchy)). M(65) is for the `H` of this package, at fixed `y`.
 - **The evolution takes `J`,** at every step, and `∂_r J` for the first cone.
-- **Step 7 needs `∂_r U` too:** the `Q` of the partially flat gauge, M(B1), is made from it by
-  M(B2). `H` there, M(B3), takes `H`, `J` and `∂_u R` from here and `∂_r J` from the volume.
-- **`Hr` and `∂rβ`** are for comparisons only, with SpECTRE, the papers and the analytic
+- **[The partially flat gauge](#the-worldtubes-data-in-the-new-angles) takes all of these** and `J`,
+  `∂_r J` and `∂_r β`.
+- **`Hr` and `∂rU`** are for comparisons only, with SpECTRE, the papers and the analytic
   solutions.
 
 ### What was measured
@@ -1100,6 +1117,9 @@ Legendre coefficient along each ray, `k = 0 … n − 1`, by
   there](#j-at-the-worldtube). It changes it by what it removes,
   `2·10⁻¹⁰` on the hole of the table below at 12 points, and `6·10⁻⁸` with Barkett et al.'s.
 - **Moxon et al. (2023) have no filter in the paper,** only in the code.
+- **`filter_cone(…; keep_ends = true)`** gives back what the radial part takes from the values at
+  `y = ±1`, with a function linear in `y`. The [partially flat gauge](#the-filter-and-the-map) has `H`
+  filtered so, and the worldtube's gauge not.
 - `filter = nothing` turns it off; the comparisons below are made so.
 
 ### The hierarchy
@@ -1380,6 +1400,8 @@ and `extra` a `NamedTuple` of arrays that the gauge evolves with `J`, by the sam
 | `outer_boundary!(g, cone, b, extra, s)` | `(; ∂uR, W, H)` for `solve_WH`, and `∂_u` of `extra` | those of `b` |
 | `boundary_J(g, cone, b, extra)` | what `J` at `y = −1` is set to after a step, or `nothing` | `b.J` |
 
+- **`keeps_ends(g)`** says whether [the filter](#the-filter) leaves `H` at both ends of the cone;
+  `false` by default.
 - **`s` is the first half's solution** on the cone, with `J, ∂J` (`∂_y J`)`, K, β, ∂β, Q, U` and
   `R, ϵ`. `outer_boundary!` may take a function of the angles off `s.U`, in place, and the
   equations for `W` and `H` then have the new `U`.
@@ -1408,7 +1430,8 @@ into its place.
 - **To follow a run that is going on:** `evolve!` returns when the file has no two further rows, in
   the middle of a step or not; it can be called again, or a checkpoint saved and loaded later.
 - **What an observer writes** is its own business: after a crash the cones since the last
-  checkpoint come again.
+  checkpoint come again. `save_checkpoint(path, ev; also = h5 -> …)` puts what the observer keeps in the same
+  file, so that both are of one moment.
 
 ### What was measured of the evolution
 
@@ -1536,6 +1559,476 @@ rest at `(1, 0, 0.5)`; the bouncing hole starts at `u = 7`.
 | 24 | 63 ms | 84 ms | 98 ms |
 
 At `ℓ_max = 20`, `n = 16` and `h = M/4` a run of `5000 M` takes half an hour (an estimate).
+
+## The partially flat gauge
+
+In the worldtube's own gauge the angles at scri⁺ move, `U⁽⁰⁾ ≠ 0`, and the cone has pure-gauge
+logarithms. The production gauge is Moxon et al.'s (2020), Sec. III: other angles `x̂`, constant
+along the generators of scri⁺, on the same cones. The code is `src/flat_gauge.jl` and
+`src/interpolation.jl`.
+
+    PartiallyFlatGauge()                    the gauge, for `CharacteristicEvolution(…; gauge)`
+    flatten_scri(cone, J)                   a J in the worldtube's angles, brought to it
+
+**The coordinates** are `(u, r̂, x̂)` with `u` the worldtube's time still, `x^A = x^A(u, x̂)` on
+the whole cone, and `r̂ = ω r`. `x` and `x̂` are the worldtube's angles and the cone's grid.
+**The evolved `J` is `Ĵ`, the metric's in these coordinates,** and so is everything a
+`SolvedCone` has in this gauge, `R` and `∂uR` included. `U = J = 0` at scri⁺, `β` is not zero
+there, and `u` is not the inertial time.
+
+**`y` is the same,** `1 − 2R̂/r̂ = 1 − 2R/r`, since `R̂ = ω R`. So the transformation is one of
+the sphere alone at every fixed `y`, and `∂_u` at fixed `y` has no radial term. That is what
+makes the formula for `Ĥ` below shorter than the papers'.
+
+### The map of the sphere
+
+The gauge evolves the unit vector `n(u, x̂)` to the point `x`, three real functions of spin 0, as
+SpECTRE does (`GaugeUpdateTimeDerivatives`). `ð`, `K` and the dyad `q̂` without a mark are those
+of the cone's grid from here on, and with `m_i = q_A ∂^A n_i` the [dyad
+vector](#the-derivatives-of-the-metric) at `x`, M(31) and M(32) are
+
+    a = q̂^Â ∂_Â x^A q_A = m_i ðn^i,     b = q̂̄^Â ∂_Â x^A q_A = m_i ð̄n^i,     ω = ½ √(|b|² − |a|²)
+
+- **`a` and `b` are not fields of one sphere:** besides their weights 2 and 0 under `q̂` they
+  turn with the dyad at `x`. They are only used in products with a field interpolated to `x`, in
+  which that phase cancels, and are never transformed.
+- **`n` is brought to length one** before it is used; the evolved one keeps its length to the
+  truncation, and its rate has that length as a factor ([why](#what-was-measured-of-the-waveform)).
+- **It moves by** `∂_u n^i = Re(V ð̄n^i)`, `V = V^Â q̂_Â` the vector that generates the map,
+  `∂_u x^A = +V^Â ∂_Â x^A`. M23(12) prints a minus.
+
+### The interpolation on the sphere
+
+The worldtube's fields are needed at the points `x(x̂)`. `interpolate_modes` sums their modes
+there in the dyad of `(θ, φ)` at `x`, by the recurrence in `l`
+
+    cosθ ₛYₗₘ = α_{l+1} ₛY_{l+1,m} − s m/(l(l+1)) ₛYₗₘ + α_l ₛY_{l−1,m},
+    α_l = √((l² − m²)(l² − s²)/(4l² − 1))/l
+
+which was checked, not looked up: against `sYlm` it holds to `10⁻¹²` at `ℓ_max = 14` for
+`s = −2 … 2`, at and near the poles too. It starts from `ₛY` at `l = max(|m|, |s|)`, a power of
+`cos(θ/2)` and `sin(θ/2)` whose factor is taken from `sYlm`. It runs on all threads, and its
+result does not depend on their number.
+
+### The worldtube's data in the new angles
+
+`f(x)` is the worldtube's field at the point `x`, `w = ðω`, `p = K̂w − Ĵw̄`, and `T` and `T′` are
+
+    T(J) = (b̄² J + a² J̄ + 2a b̄ K)/4ω²,     T′(X) = (b̄² X + a² X̄ + 2a b̄ Re(J̄X)/K)/4ω²
+
+with the worldtube's `J` and `K` at `x`. Then, for `solve_βQU`,
+
+    R̂ = ω R,     β̂ = β − ½ ln ω,     Ĵ = T(J)                                  M(30), (33a), (33b)
+    𝒰 = (b̄U − aŪ)/2ω² − (e^{2β̂}/R̂ω) p                                         M(78)
+    Q̂ = ½(b̄Q + aQ̄) + [(1 − 2r ∂_rβ) w + r∂_rĴ p̄ + r∂_rK̂ p]/ω,   r∂_rĴ = R T′(∂_rJ)
+
+`𝒰` is `Û` and the vector `V`: **`V` is `𝒰` at scri⁺,** known after the first half of the
+hierarchy and then taken off `U`. For `solve_WH`
+
+    ∂_uω = ½ω Re ð̄V + Re(V w̄)                                                   M(34a)
+    ∂_uR̂/R̂ = [∂_uR + Re(V ð̄R(x))]/R + ∂_uω/ω
+    Ŵ = W + (ω − 1)/R̂ − 2[∂_uω + Re(Û w̄)]/ω + (e^{2β̂}/R̂ω²) [Re(Ĵ w̄²) − K̂|w|²]     M(33d)
+    Ĥ = T′(H) + ½[V ð̄Ĵ + ð(V̄Ĵ) − Ĵ ð̄V] + K̂ ðV
+
+- **All are derived** here from the metric's transformation, and agree with the papers' where
+  these are not misprinted. The form of `Q̂` is `q̂^Â ∂_Â x^A Q_A`, which has no factor of `ω`,
+  and the derivative of the second term of `𝒰`. `Ĥ` is `T′(H)` and the Lie derivative of `ĥ_AB`
+  along `V`, less `Ĵ Re ð̄V` from `ω`.
+- **`∂_rJ` and `∂_rβ` at the worldtube are the worldtube's own** **(proposed)**, not the cone's
+  as in M(B2), M(B3) and SpECTRE. What the hierarchy takes then depends on the worldtube and the
+  map alone.
+- **`boundary_J` is `Ĵ = T(J)`** at `y = −1`, set after each step as
+  [before](#j-at-the-worldtube).
+- **The gauge's two functions share one interpolation** for the same worldtube and map, which the
+  gauge keeps. It is a saving of time and no state.
+
+**Against the null rays:** `cone_volume` on a surface whose points are called by other, moving
+angles has all of these without this transformation, without `V` and without a field equation.
+The largest differences, with `|Ĵ|` up to `0.2`:
+
+| case | `ℓ_max` | `R̂` | `∂_uR̂` | `β̂` | `Q̂` | `𝒰 − V` | `Ĵ` | `Ŵ` | `Ĥ` |
+|---|---|---|---|---|---|---|---|---|---|
+| flat space, wavy surface | 12 | 5.3e-6 | 6.5e-6 | 9.8e-6 | 1.5e-4 | 2.5e-6 | 1.4e-6 | 3.5e-6 | 2.0e-6 |
+|  | 16 | 7.8e-8 | 8.1e-8 | 1.7e-7 | 5.3e-6 | 5.8e-8 | 2.1e-8 | 9.1e-8 | 2.4e-8 |
+|  | 20 | 6.8e-10 | 1.3e-9 | 4.7e-9 | 1.6e-7 | 7.5e-10 | 1.7e-10 | 2.2e-9 | 3.4e-10 |
+|  | 24 | 7.4e-12 | 1.4e-11 | 1.1e-10 | 4.9e-9 | 1.4e-11 | 1.8e-12 | 5.2e-11 | 4.7e-12 |
+| orbiting hole | 12 | 5.4e-8 | 1.1e-5 | 2.6e-6 | 7.3e-5 | 7.3e-8 | 8.3e-9 | 1.6e-6 | 9.4e-7 |
+|  | 16 | 6.0e-10 | 1.5e-7 | 3.5e-8 | 1.3e-6 | 1.0e-9 | 8.2e-11 | 2.2e-8 | 1.2e-8 |
+|  | 20 | 5.3e-12 | 1.8e-9 | 3.8e-10 | 1.8e-8 | 1.2e-11 | 7.9e-13 | 2.7e-10 | 1.4e-10 |
+|  | 24 | 7.8e-14 | 5.5e-11 | 1.4e-11 | 2.6e-10 | 1.4e-12 | 7.8e-15 | 6.0e-12 | 2.7e-12 |
+
+They fall to the rays' own accuracy, so that every term above is right, in both the first and the
+second half.
+
+### The filter and the map
+
+- **`V` is filtered in the angles as a field of spin 1,** to the `ℓ` that `H` keeps, and nothing
+  else of the gauge is **(proposed)**. Filtering the three `∂_u n^i` instead cuts the vector
+  harmonics of the highest `ℓ` in half, since these have `ℓ ± 1` in `n^i`; `Ĵ` at the worldtube
+  is then not the integral of `Ĥ`, and the evolution is unstable from a third of the step on: on
+  the wavy surface, at `ℓ_max = 20`, the map folds over.
+- **The radial filter leaves the values of `H` at both ends** in this gauge **(proposed)**
+  (`filter_cone(…; keep_ends)`). `H` vanishes at scri⁺. With the filter of the worldtube's gauge
+  `J` there drifts to `6·10⁻¹⁰` in `20 M` on the bouncing hole and `5·10⁻⁹` on the orbiting one,
+  growing with `u`; with this one it stays at `4·10⁻¹⁵`.
+- **The step limit** is that of the [worldtube's gauge](#what-was-measured-of-the-evolution) to a
+  few hundredths of `R`:
+
+| `ℓ_max` | `R = 15 M`, `n = 8` | 12 | 16 | `R = 100 M`, `n = 8` | 12 | 16 |
+|---|---|---|---|---|---|---|
+| 12 | 0.315 | 0.340 | 0.255 | 0.305 | 0.320 | 0.215 |
+| 16 | 0.190 | 0.230 | 0.240 | 0.185 | 0.220 | 0.215 |
+| 20 | 0.115 | 0.155 | 0.185 | 0.115 | 0.155 | 0.180 |
+| 24 | 0.075 | 0.110 | 0.135 | 0.075 | 0.110 | 0.135 |
+
+This is the largest stable `h/R`, linearised about a hole at rest, with the map's mode in the
+matrix. That mode is neutral: nothing damps an error of the map.
+
+### The first cone
+
+- **The default is the cubic ansatz,** with `x̂ = x`, `ω = 1` and the inertial time `u`. It
+  vanishes at scri⁺ and has no `(1 − y)²`, as M, Sec. V C, requires. So in the partially flat
+  gauge it is an admissible `J`, which it is not in the worldtube's; it is still not the right
+  one.
+- **`flatten_scri(cone, J)`** takes a `J` in the worldtube's angles that does not vanish at scri⁺
+  and finds the map for which `T(J)` does, by Newton's method: `Ĵ` changes by `ðV` to first
+  order, so `V = −ð⁻¹Ĵ`, without `ℓ = 1`, which are the Möbius transformations.
+  `PartiallyFlatGauge(directions)` starts from it. M23, Sec. II E, has an iteration of some `10³`
+  steps for the same.
+- **A `J` that is above `10⁻³` at scri⁺ is refused** in this gauge.
+
+## The waveform at scri⁺
+
+The code is `src/scri.jl` and `src/waveform.jl`. `f⁽ᵏ⁾` is the coefficient of `r̂⁻ᵏ`, from the
+derivatives at `y = 1`: `f⁽¹⁾ = −2R ∂_yf`, `f⁽²⁾ = 2R² ∂_y²f`, `f⁽³⁾ = −(4/3) R³ ∂_y³f`, and
+`∂_uJ⁽¹⁾ = −2(∂_uR ∂_yJ + R ∂_yH)`. All of this section is in the partially flat gauge, without
+hats.
+
+### The inertial time and the frame
+
+    ∂_u ů = e^{2β⁽⁰⁾}     at fixed x̂,   ů = u on the first cone                  M23, App. B
+
+It is evolved with `J`, one real number at each angle. The outputs are at fixed `(ů, x̂)`.
+
+- **The frame is a Bondi frame,** fixed by the first cone: its cut of scri⁺ is `ů = u₀`, and the
+  inertial angles are there the worldtube's. With `r ≈ R` at the worldtube `ů` is about
+  `t − r + R`.
+- **What is free is a BMS transformation,** which depends on the worldtube, on where the run
+  starts and on the data on the first cone: a supertranslation, by which the first cut differs
+  from a good one, a boost and a rotation. Nothing is fixed here; `PLAN.md`, step 9. The strain
+  of a stationary hole is a constant and not zero, and its `Ψ₁` and `Ψ₀` are those of a hole that
+  is elsewhere.
+
+### The strain and the news
+
+    h = J̄⁽¹⁾ + ð̄²ů                                                               M(40c), M23, App. B
+    N = e^{−2β⁽⁰⁾} [∂_uJ̄⁽¹⁾ + ð̄² e^{2β⁽⁰⁾}] = ∂h/∂ů                               M(42)
+
+`ð̄²` at fixed `u`. The second is the derivative of the first, term by term.
+
+### The Weyl scalars
+
+The tetrad is M(81), at scri⁺ in the inertial frame
+
+    n = √2 ∂_ů,     l = ∂_r/√2,     m = −q/(√2 r) = (e_θ + i e_φ)/√2
+
+| output | definition | weight | in the partially flat gauge |
+|---|---|---|---|
+| `strain` | `r (h₊ − i h×)` | −2 | above |
+| `news` | `∂_ů h` | −2 | above |
+| `psi4` | `r C(n, m̄, n, m̄)` | −2 | `−∂N/∂ů` |
+| `psi3` | `r² C(l, n, m̄, n)` | −1 | `½ ðN` |
+| `psi2` | `r³ C(l, m, m̄, n)` | 0 | `½ e^{−2β⁽⁰⁾} (W⁽²⁾ − Re ð̄U⁽²⁾) − ¼ (ð²J̄⁽¹⁾ + J⁽¹⁾N)` |
+| `psi1` | `r⁴ C(l, n, l, m)` | 1 | `⅛ (−12 ðβ⁽²⁾ + J⁽¹⁾ ðJ̄⁽¹⁾ + 2Q⁽²⁾)` |
+| `psi0` | `r⁵ C(l, m, l, m)` | 2 | `(3/2) (⅛ J̄⁽¹⁾ J⁽¹⁾² − J⁽³⁾)` |
+
+    U⁽²⁾ = −½ e^{2β⁽⁰⁾} (ð̄J⁽¹⁾ + 2 ð̄β⁽⁰⁾ J⁽¹⁾),     β⁽²⁾ = −|J⁽¹⁾|²/16
+
+- **They are M(93)** with `Q⁽¹⁾ = ð̄J⁽¹⁾`, M(73b), and `ð̄Ū⁽¹⁾ = ð̄²e^{2β⁽⁰⁾}`, M(75a), put in,
+  which leaves two and three radial derivatives only where there is no other way, in `W⁽²⁾, Q⁽²⁾`
+  and `J⁽³⁾`. M(93d) is `½ ðN` by `ðð̄η = ð̄ðη + 2η`, `η = ð̄β` of weight −1. **The `⅛` in `Ψ₀`
+  is `¼` in M(93a),** a misprint ([below](#where-the-papers-disagree)).
+- **These are in the tetrad of the cut `u = const`.** That of `ů = const` has `m + (X/2r) n` for
+  `m`, `X = ðů` at fixed `u`, and the same `n`, whatever `β⁽⁰⁾`. With it
+
+      Ψ₃ → Ψ₃ + ½X Ψ₄,     Ψ₂ → Ψ₂ + X Ψ₃ + ¼X² Ψ₄,
+      Ψ₁ → Ψ₁ + (3/2)X Ψ₂ + ¾X² Ψ₃ + ⅛X³ Ψ₄,
+      Ψ₀ → Ψ₀ + 2X Ψ₁ + (3/2)X² Ψ₂ + ½X³ Ψ₃ + (1/16)X⁴ Ψ₄
+
+  the binomial coefficients of a null rotation about `n` by `X/2`. This is M(94) and M23, App. B,
+  but for the `(3/2)X²`, which they print as `¾X²`, and as SpECTRE has it.
+
+**The sizes:** `Ψ₀` has a third derivative at `y = 1` and a factor `R³`, `Ψ₁` and `Ψ₂` a second
+one and `R²`. Rounding and the step's error in them grow with the radial points, `Ψ₀`'s as `n⁶`.
+Between 8 and 12 points are better for it than 16 or 20 where they hold the solution.
+
+### Uniform inertial time
+
+At each angle the values of the cones are interpolated to the times `u₀ + k δ`, by the polynomial
+of degree 5 in `ů` through six cones, three on either side, or the first six at the start
+**(proposed)**. `∂N/∂ů` is that polynomial's derivative. The rotation of the tetrad follows, then
+the transform to modes, at the cone's `ℓ_max`, cut to the output's.
+
+**A row waits** until three cones are after its time at every angle, so that the last three or so
+steps of a run have none. What is written does then not depend on where a run was interrupted.
+
+### The identities among the outputs
+
+In vacuum, in any Bondi frame, with `h̄` the conjugate of the strain and `∂` that in the time:
+
+    ∂h = N,     ∂N = −Ψ₄,     Ψ₃ = ½ ðN,
+    ∂Ψ₂ = −½ ðΨ₃ + ¼ h̄ Ψ₄,     ∂Ψ₁ = −½ ðΨ₂ + ½ h̄ Ψ₃,     ∂Ψ₀ = −½ ðΨ₁ + ¾ h̄ Ψ₂,
+    2i Im Ψ₂ = −¼ (ð²h − ð̄²h̄) − ¼ (h̄N − hN̄)
+
+- **How they were found:** the linear terms from the formulas above on the linearised solution;
+  the coefficients of `h̄` are the only ones for which the equations keep their form under
+  `ů → ů + α(x̂)`, with `h̄ → h̄ + ð²α` and the rotation above. The last is the imaginary part of
+  `Ψ₂`'s formula.
+- **`bianchi_residuals(w)`** has all seven, with a sixth-order difference between the rows,
+  products on a grid of twice the output's `ℓ_max`, and the size of the terms for comparison.
+- **The first three hold by construction,** up to the interpolation in time, and so does the
+  last. **The three `∂Ψ` do not:** they are the evolution and the constraints on the worldtube,
+  and test the metric data too. On a worldtube that is a solution to first order only they are
+  left at second order.
+- **The waveform file has the modes to its `ℓ_max` only,** and what the products lack is in the
+  residuals.
+
+### The waveform file
+
+    open_waveform(path; lmax, attributes, restart)     `push!(file, t, modes)`, `close(file)`
+    read_waveform(path) -> ScriWaveform                `w.t`, `w[:strain]`, `w[:strain, 2, 2]`
+
+HDF5, with a dataset for each output by the names of the table above.
+
+- **A row** is the inertial time, then `Re, Im` of mode `(l, m)` at the 0-based columns
+  `1 + 2(l² + l + m)` and the next, as in the [worldtube file](#the-worldtube-file) and in
+  SpECTRE's.
+- **The attributes** are `format`, `version` (1), `lmax`, `quantities`; the numbers
+  `worldtube_radius`, `worldtube_center`, `cone_lmax`, `nradial`, `filter`, `stride`, `step`,
+  `row_step`, `output_lmax`, `t0`; and as text the conventions:
+  `signature, time, angles, frame, tetrad, harmonics, row` and one for each output.
+- **With `restart = t`** the rows at `t` and after are cut, by exact comparison.
+- **Six rows a chunk,** 9 kB a row at `ℓ_max = 8`: a run of `5000 M` with a row each `M/4` makes
+  185 MB.
+
+**(proposed)** throughout.
+
+### What was measured of the waveform
+
+In `scri_tests`, and the tables by `scripts/check_scri.jl`. "Largest" is over all rows and modes
+to `ℓ = 8`.
+
+**Moving coordinates make no news.** From the exact `J` on the first cone, which the null rays
+give and `flatten_scri` brings to this gauge. All of the outputs but `Ψ₂`, `Ψ₁`, `Ψ₀` and a
+constant strain are zero. On the wavy surface `|J|` is up to `0.43` and the strain `3.7`.
+
+| case | `ℓ_max` | `n` | `h` | news | `Ψ₄` | `Ψ₃` |
+|---|---|---|---|---|---|---|
+| flat space, wavy surface, `0.7 … 6.7` | 8 | 12 | 0.125 | 8.4e-2 | 4.4e-2 | 3.5e-1 |
+|  | 12 | 12 | 0.125 | 9.7e-4 | 2.6e-3 | 4.0e-3 |
+|  | 16 | 12 | 0.125 | 4.0e-5 | 5.6e-5 | 1.6e-4 |
+|  | 20 | 12 | 0.125 | 3.4e-6 | 2.0e-6 | 1.4e-5 |
+|  | 24 | 12 | 0.125 | 2.6e-7 | 8.4e-8 | 1.1e-6 |
+|  | 16 | 6 | 0.125 | 2.6e-5 | 5.3e-5 | 1.1e-4 |
+|  | 16 | 8 | 0.125 | 3.1e-5 | 5.4e-5 | 1.3e-4 |
+|  | 16 | 16 | 0.125 | 4.5e-5 | 6.0e-5 | 1.9e-4 |
+|  | 16 | 12 | 0.0625 | 4.0e-5 | 5.6e-5 | 1.6e-4 |
+|  | 16 | 12 | 0.25 | 4.0e-5 | 5.3e-5 | 1.6e-4 |
+|  | 16 | 12 | 0.5 | 4.0e-5 | 3.9e-5 | 1.7e-4 |
+| bouncing hole, `5 … 25` | 8 | 12 | 0.25 | 2.1e-4 | 1.2e-4 | 9.3e-4 |
+|  | 12 | 12 | 0.25 | 8.5e-7 | 1.6e-6 | 3.1e-6 |
+|  | 16 | 12 | 0.25 | 1.8e-8 | 1.9e-8 | 2.4e-8 |
+|  | 20 | 12 | 0.25 | 1.8e-8 | 1.8e-8 | 2.4e-8 |
+|  | 24 | 12 | 0.25 | 1.8e-8 | 1.8e-8 | 2.4e-8 |
+|  | 16 | 6 | 0.25 | 3.6e-5 | 3.0e-5 | 7.6e-5 |
+|  | 16 | 8 | 0.25 | 1.4e-7 | 1.9e-7 | 4.7e-7 |
+|  | 16 | 16 | 0.25 | 2.6e-8 | 2.6e-8 | 3.4e-8 |
+|  | 16 | 12 | 0.125 | 3.2e-9 | 1.2e-8 | 1.2e-8 |
+|  | 16 | 12 | 0.5 | 3.1e-7 | 3.1e-7 | 4.4e-7 |
+|  | 16 | 12 | 1.0 | 5.6e-6 | 5.6e-6 | 7.4e-6 |
+| orbiting hole, `0 … 20` | 8 | 12 | 0.25 | 3.4e-6 | 1.2e-6 | 1.2e-5 |
+|  | 12 | 12 | 0.25 | 2.6e-8 | 5.6e-9 | 5.3e-8 |
+|  | 16 | 12 | 0.25 | 2.6e-8 | 5.6e-9 | 5.3e-8 |
+|  | 20 | 12 | 0.25 | 2.6e-8 | 5.6e-9 | 5.3e-8 |
+|  | 24 | 12 | 0.25 | 2.6e-8 | 5.6e-9 | 5.3e-8 |
+|  | 16 | 6 | 0.25 | 3.3e-8 | 5.7e-9 | 4.8e-8 |
+|  | 16 | 8 | 0.25 | 2.8e-8 | 5.7e-9 | 5.3e-8 |
+|  | 16 | 16 | 0.25 | 2.5e-8 | 5.6e-9 | 5.3e-8 |
+|  | 16 | 12 | 0.125 | 1.8e-9 | 3.5e-10 | 3.3e-9 |
+|  | 16 | 12 | 0.5 | 4.0e-7 | 9.0e-8 | 8.5e-7 |
+|  | 16 | 12 | 1.0 | 6.4e-6 | 1.4e-6 | 1.3e-5 |
+
+- **The angular grid is what limits** in flat space, by a factor of 10 to 90 for four degrees;
+  then the step, with 14 to 18 for a halving. The constant strain drifts by the step's error.
+- **With all the modes the filter keeps,** to `ℓ_max − 2`, the news of the wavy surface is
+  `2.4·10⁻², 3.8·10⁻³, 7.3·10⁻⁴, 1.2·10⁻⁴` at `ℓ_max = 8, 12, 16, 20`: the highest modes are the
+  worst.
+- **`Ψ₂` of the holes** is `−M`: `−√(4π)` in the `(0, 0)` mode, to `10⁻³` with the motion and to
+  `10⁻¹⁰` at rest, where everything else is below `10⁻¹¹` but `Ψ₀`, `10⁻⁹`.
+- **The gauge wave** has none of the others to `10⁻¹²`. The inertial time alone sees it.
+
+**For long:** `R = 15 M`, `ℓ_max = 12`, `n = 10`, steps of `M/2`, the news and the change of the
+strain:
+
+| hole | `0 … 100 M` | `450 … 550 M` | `890 … 990 M` |
+|---|---|---|---|
+| bouncing | 9.8e-7, 7.3e-6 | 9.3e-7, 1.5e-4 | 1.2e-6, 4.6e-4 |
+| orbiting | 5.2e-7, 5.1e-5 | 7.7e-7, 5.0e-4 | 2.0e-6, 1.5e-3 |
+| rotating | 5.1e-7, 5.2e-5 | 8.0e-7, 5.1e-4 | 2.1e-6, 1.5e-3 |
+
+- **The evolved vector is linear in itself:** `∂_u n = |n| Re(V ð̄ (n/|n|))`. Without `|n|`
+  Runge–Kutta's error in a rotation depends on the latitude, and the news of the two holes in
+  rotating coordinates grew to `1.4·10⁻⁵` and their strain's error to `7·10⁻³` in `1000 M`.
+
+**The cubic ansatz** on the first cone where the exact `J` is another one, `ℓ_max = 16`,
+`h = M/2`, `R = 15 M`: the largest news, which should be zero, after
+
+| | 0 | 1 | 10 | 50 | 100 | 200 | 300 |
+|---|---|---|---|---|---|---|---|
+| displaced | 7.6e-3 | 7.6e-3 | 6.3e-3 | 1.1e-3 | 6.3e-5 | 1.7e-7 | 2.4e-9 |
+| bouncing | 1.2e-2 | 1.2e-2 | 1.0e-2 | 1.8e-3 | 9.4e-5 | 2.6e-7 | 2.4e-7 |
+| orbiting | 7.6e-3 | 7.6e-3 | 6.3e-3 | 1.1e-3 | 6.3e-5 | 3.9e-7 | 3.8e-7 |
+
+- **It falls by `e` in some `18 M`, `1.2 R`,** as `J` does in the worldtube's gauge. The gauge
+  does not remove the transient, only its largest part at scri⁺, `Ĵ⁽⁰⁾`.
+- **The strain keeps a constant** of it, `0.2` to `0.35` here, an error of the BMS frame.
+
+**The linearised solution,** `R = 5`, from its exact `J`, errors over the amplitude `a`.
+"Regular" has `J⁽⁰⁾ = β = 0`, "general" the constants of Barkett et al. (2020), with neither,
+which the map and the inertial time have to take out; its news is `0.14 a` against `1.30 a`.
+
+| `a` | `h` | `ℓ_max`, `n` | regular: `N` | `h` | `Ψ₄` | general: `N` | `h` | `Ψ₄` |
+|---|---|---|---|---|---|---|---|---|
+| 1e-2 | 0.1 | 8, 8 | 5.7e-4 | 2.1e-3 | 6.2e-4 | 1.6e-1 | 7.3e-1 | 1.6e-1 |
+| 1e-3 | 0.1 | 8, 8 | 5.7e-5 | 2.1e-4 | 6.2e-5 | 1.6e-2 | 7.3e-2 | 1.6e-2 |
+| 1e-4 | 0.1 | 8, 8 | 5.7e-6 | 2.1e-5 | 6.2e-6 | 1.6e-3 | 7.3e-3 | 1.6e-3 |
+| 1e-7 | 0.8 | 8, 8 | 1.1e-3 | 9.9e-4 | 1.1e-2 | 9.5e-3 | 1.6e-2 | 7.5e-3 |
+| 1e-7 | 0.4 | 8, 8 | 5.7e-5 | 6.0e-5 | 1.9e-3 | 5.2e-4 | 1.1e-3 | 4.6e-4 |
+| 1e-7 | 0.2 | 8, 8 | 3.4e-6 | 3.9e-6 | 7.6e-5 | 3.1e-5 | 7.5e-5 | 4.4e-5 |
+| 1e-7 | 0.1 | 8, 5 | 2.2e-2 | 4.6e-2 | 2.0e-2 | 2.5e-3 | 5.1e-3 | 2.2e-3 |
+| 1e-7 | 0.1 | 8, 6 | 5.0e-7 | 1.7e-6 | 9.6e-6 | 2.3e-6 | 1.2e-5 | 3.4e-5 |
+| 1e-7 | 0.1 | 4, 6 | 1.2 | 1.5 | 1.2 | 17 | 57 | 7.9 |
+| 1e-7 | 0.1 | 6, 6 | 2.5e-7 | 9.4e-7 | 1.0e-5 | 2.7e-6 | 1.7e-5 | 7.0e-6 |
+
+The first three rows are the second order in `a`, which the solution leaves (`0.057 a²` and
+`16 a²` in the news), the next the step's fourth order.
+
+**The Teukolsky wave** of width 1, its `(2, 0)` mode against `¾ √(32π/15) F⁗(ů − R)` and its
+derivatives, over their largest values, and the largest other mode of the strain:
+
+| `R` | `a` | `n` | `h` | strain | news | `Ψ₄` | others |
+|---|---|---|---|---|---|---|---|
+| 10 | 1e-1 | 8 | 0.05 | 3.5e-4 | 2.8e-4 | 5.3e-4 | 2.4e-4 |
+| 10 | 1e-2 | 8 | 0.05 | 3.5e-5 | 2.8e-5 | 5.6e-5 | 2.4e-5 |
+| 10 | 1e-4 | 8 | 0.05 | 5.4e-7 | 6.5e-7 | 6.0e-6 | 2.5e-7 |
+| 20 | 1e-1 | 8 | 0.05 | 9.1e-5 | 6.9e-5 | 1.3e-4 | 6.5e-5 |
+| 20 | 1e-2 | 8 | 0.05 | 9.1e-6 | 7.0e-6 | 1.7e-5 | 6.6e-6 |
+| 40 | 1e-1 | 8 | 0.05 | 2.3e-5 | 1.7e-5 | 3.6e-5 | 1.7e-5 |
+| 20 | 1e-4 | 8 | 0.2 | 4.1e-5 | 5.0e-5 | 4.9e-3 | |
+| 20 | 1e-4 | 8 | 0.1 | 2.7e-6 | 3.1e-6 | 1.7e-4 | |
+| 20 | 1e-4 | 8 | 0.05 | 2.1e-7 | 2.5e-7 | 5.6e-6 | |
+| 20 | 1e-4 | 8 | 0.025 | 8.4e-8 | 7.9e-8 | 2.6e-7 | |
+| 20 | 1e-4 | 16 | 0.05 | 8.8e-7 | 9.7e-7 | 6.6e-6 | |
+
+- **What the wave leaves is `0.035 a/R²`** (`R` in widths) of its peak in the strain, its own
+  second order.
+- **`Ψ₄` has another derivative in time** by the polynomial of degree 5, and needs a step half as
+  long.
+- **From the cubic ansatz** before the pulse there is no transient, for the first cone is flat.
+  Started on the maximum of the pulse, `R = 10`: the news is off by `1.1·10⁻²` of the strain's
+  peak at first and `8.0, 4.4, 2.2, 1.0, 0.44·10⁻³` after `1 … 5 R`, by `e` in `1.25 R`; at
+  `R = 20` `2.7·10⁻³`, falling at the same rate over `R`. The strain keeps `0.32` and `0.16` of
+  its peak, a constant.
+
+**`Ψ₄` at finite radius** against it, on the same wave: `R Ψ₄(t)` of [the
+provider](#ψ₄-at-finite-radius) at `t = R + (ů − R_wt)`, `R_wt` the worldtube's radius, both
+clocks being `t − r`, is off by `3.0, 1.5, 0.75 %` at `R = 20, 40, 80`.
+
+**The Weyl scalars against the Riemann tensor** of SpacetimeMetrics at `r = 500` and `1000`,
+extrapolated in `1/r`, contracted with the definitions of the table in the flat tetrad, which is
+right to first order in the curvature:
+
+| | `Ψ₀` | `Ψ₁` | `Ψ₂` | `Ψ₃` | `Ψ₄` |
+|---|---|---|---|---|---|
+| hole of `M = 10⁻⁴`, `v = 0.27`, displaced by 1.2: size over `M` | 46 | 11 | 1.9 | 0 | 0 |
+| difference | 0.16 | 2.7e-3 | 1.9e-4 | 1.3e-4 | 1.1e-5 |
+| Teukolsky wave, `a = 10⁻⁴`: size over `a` | 0.063 | 0.14 | 0.39 | 1.2 | 0.28 |
+| difference | 1.1e-3 | 8.2e-6 | 6.6e-7 | 9.2e-7 | 2.6e-5 |
+
+This is the only check of `Ψ₁` and `Ψ₀` against an exact value that is not zero, and it is
+linear. The `Ψ₀` error is the step's: at `h = 0.0125` and 8 points it is `3·10⁻⁵`.
+
+**The nonlinear terms** have three checks:
+
+- **A strong wave on a flat worldtube,** `J = a Y (1 − y)(…)` on the first cone with `|J⁽¹⁾|`
+  about 2, which is a solution until what it sends back reaches the worldtube. The largest
+  residuals of the identities, `ℓ_max = 12`, `h = 0.025`:
+
+  | `n` | 12 | 16 | 20 | 24 | the terms |
+  |---|---|---|---|---|---|
+  | `∂Ψ₂` | 1.8e-2 | 1.0e-3 | 1.2e-5 | 6.0e-7 | 5.0e-2 |
+  | `∂Ψ₁` | 1.2e-1 | 1.2e-2 | 3.6e-4 | 1.2e-5 | 11 |
+  | `∂Ψ₀` | 160 | 24 | 0.68 | 3.7e-2 | 280 |
+  | the others | | | | < 6e-10 | 2e-2 … 7 |
+
+- **`Ψ₀ = 0` in flat space** on the wavy surface, `|J⁽¹⁾| = 2.2`: on the first cone it is
+  `1.1·10⁻⁴, 2.0·10⁻⁶, 6.9·10⁻⁸, 2.9·10⁻⁸` at `ℓ_max = 12, 16, 20, 24`, and with the printed `¼`
+  it is `1.9`.
+- **A single hole is of type D** in every frame, `Ψ₀Ψ₂ = ⅔Ψ₁²`: on the orbiting hole that holds
+  to `2.4·10⁻²` and `1.5·10⁻³` at steps of `1/2` and `1/4`, where the printed `¾X²` would leave
+  `4.6·10⁻²`.
+
+**The cost** of a step and of a step with its row, at four threads on the same machine under
+load:
+
+| `ℓ_max` | `n = 12` | `n = 16` | `n = 20` |
+|---|---|---|---|
+| 16 | 37, 52 ms | 51, 68 ms | 59, 71 ms |
+| 20 | 69, 91 ms | 90, 114 ms | 109, 125 ms |
+| 24 | 82, 117 ms | 100, 131 ms | 122, 149 ms |
+
+A run of `5000 M` with steps of `M/4` at `ℓ_max = 20` and 12 points takes half an hour (an
+estimate).
+
+## How to extract a waveform
+
+From a worldtube file `R0100.h5` of [`open_worldtube`](#the-worldtube-file):
+
+```bash
+julia --project=. scripts/extract_waveform.jl R0100.h5 waveform_R0100.h5
+```
+
+or `extract_waveform("R0100.h5", "waveform_R0100.h5")`, and then
+
+```julia
+w = read_waveform("waveform_R0100.h5")
+w.t, w[:strain, 2, 2]                   # inertial time and r (h₊ − i h×)
+bianchi_residuals(w)
+```
+
+| option | default | |
+|---|---|---|
+| `lmax` | the file's | the cones' `ℓ_max`; not below the file's |
+| `nradial` | 12 | the radial points |
+| `output_lmax` | 8 | the modes written |
+| `stride` | 1 | a step is `2 stride` samples of the worldtube |
+| `cadence` | a step | the inertial time between rows |
+| `filter` | `ConeFilter(lmax − 2)` | [the filter](#the-filter) |
+| `until` | the file's end | the last worldtube time |
+| `checkpoint`, `checkpoint_steps` | `<output>.checkpoint`, 200 | |
+
+**(proposed)** all of them.
+
+- **To follow a run that is going on,** give the same command again later: it goes on from the
+  checkpoint with the new samples, and the result is that of one run, to the bit. Other options
+  than the first time's are refused. The rows after the last checkpoint are cut and made again.
+- **To start again** delete the output and the checkpoint.
+- **The checkpoint** is the [evolution's](#the-checkpoint) with a group `scri`: the cones whose
+  values later rows need, and the number of the next row.
+- **Leave out the beginning.** The first cone's data are wrong, and their transient decays by `e`
+  in about `1.2 R`: `500 M` are four of these at `R = 100 M`.
+- **Do not compare a strain** with another code's without fixing the BMS frame; the news and `Ψ₄`
+  have the constants of the supertranslation gone, but not the times.
 
 ## The analytic worldtubes
 
@@ -1817,6 +2310,29 @@ imaginary part of `m = 0` (`Cce/WorldtubeModeRecorder.cpp`). Its columns
 are named `Time`, `Re(l,m)` and `Im(l,m)`. `scripts/compare_bondi.jl` compares it with this
 package's data, before any evolution.
 
+### SpECTRE's waveform
+
+`scripts/compare_spectre.jl REDUCTION.h5 WAVEFORM.h5 RADIUS [SKIP]` compares, mode by mode, the
+`CharacteristicExtractReduction.h5` of `CharacteristicExtract` with a waveform file of this
+package for the same worldtube, all seven outputs. **It has not been run on a file of
+SpECTRE's,** only on one made here in its layout. What it assumes, read at `c05896b`:
+
+| assumption | status |
+|---|---|
+| the datasets are `Strain, News, Psi4, …, Psi0` in `/SpectreRXXXX.cce` (`Actions/ScriObserveInterpolated.hpp`, `ScriOutput`) | verified from source |
+| the columns, found by their names, and the harmonics | as for [the strain](#the-reference-run) |
+| `time` is the inertial time, which starts at the worldtube's `t`; the angles start as the worldtube's | verified from source (`InitializeGauge`, `InitializeFirstHypersurface`) |
+| the first cone is the cubic ansatz here and `InverseCubic` there, so that both are in one Bondi frame; another choice there is not comparable | verified from source |
+| the strain and the news are the formulas [above](#the-strain-and-the-news), factor 1 (`ScriPlusValues.cpp`) | verified from source |
+| `Psi4 = −∂N/∂ů`, the derivative of an interpolant in time | verified from source; the interpolants differ |
+| `Psi3 … Psi0` in the partially flat gauge are the formulas [above](#the-weyl-scalars), sign and factor | verified from source, by putting `r = 2R/(1 − y)` in |
+| they are turned to the inertial tetrad with the coefficients above, `3/2` for `X²Ψ₂` included | verified from source |
+| nothing else is done to them in writing | verified from source |
+
+SpECTRE also writes `EthInertialRetardedTime`, `ðů` at the interpolated time, which this package
+does not. Its map and inertial time are not filtered, `H` loses its value at both ends to the
+filter, and `∂_yJ` at the worldtube is the cone's: the two differ by truncation there.
+
 ## Where the papers disagree
 
 What is followed where a source is inconsistent with itself or another. A
@@ -1858,8 +2374,22 @@ step that transcribes a formula adds its findings here.
   Eq. (19c) has `W = (1 − g^rr/g^ur)/r` for `(−1 − g^rr/g^ur)/r`. The last `g^AB` of Eq. (20a)
   lacks its `∂_λ`, and the first bracket its `q_A`. In Eqs. (20b) and (22) the term with
   `h^AB` belongs to `g^AB`, and the one after it has the wrong sign.
-- **`∂_r̂ Û`, Moxon et al. (2020), Eq. (B2),** for step 7: the second `ð̄ω̂` in the last bracket has
-  to be `ðω̂`, by differentiating Eq. (33c). Not tested yet.
+- **`∂_r̂ Û`, Moxon et al. (2020), Eq. (B2):** the second `ð̄ω̂` in the last bracket has to be
+  `ðω̂`, by differentiating Eq. (33c). SpECTRE has it so. **(checked)** against the null rays, in
+  the [form of `Q̂`](#the-worldtubes-data-in-the-new-angles) used here.
+- **`Ĥ` in the partially flat gauge.** Moxon et al. (2020), Eq. (B3), and Moxon et al. (2023),
+  Eq. (15), have `1/4ω` in front of the transformed `H` for `1/4ω²`, and `K̂ ð𝒰̄⁽⁰⁾`, of weight
+  0, for `K̂ ð𝒰⁽⁰⁾`. SpECTRE has `1/4ω²` and `ð𝒰⁽⁰⁾` in its code, and `ð𝒰̄⁽⁰⁾` in its
+  documentation. **(checked)** the same way.
+- **The rest of Moxon et al. (2023), Eq. (15).** `𝒰` has `1/2ω` for `1/2ω²`, and `∂_uR̂` has
+  `∂_uω` for `R ∂_uω`. Their Eq. (12) has the wrong sign: `∂_u x^A = +𝒰⁽⁰⁾^Â ∂_Â x^A`, from
+  `∂_u x̂^Â = −U⁽⁰⁾^A ∂_A x̂^Â`, which is Eq. (28) of Moxon et al. (2020) and right. SpECTRE has
+  these right.
+- **Right as printed** in Moxon et al. (2020): Eqs. (30)–(34), (42), (78) and (93b)–(93e).
+- **`Ψ₀` in the partially flat gauge.** Moxon et al. (2020), Eqs. (93a) and (94a), have
+  `(3/2)(¼ J̄⁽¹⁾J⁽¹⁾² − J⁽³⁾)`. Expanding their own Eq. (91a) with the right sign of `β⁽²⁾` gives
+  `⅛` for the `¼`, and SpECTRE has that (`Cce/ScriPlusValues.hpp`). **(checked)**: with `⅛` flat
+  space has `Ψ₀ = 0`, and with `¼` it does [not](#what-was-measured-of-the-waveform).
 - **`W₃` of the linearised solution.** Barkett et al. (2020), Eq. (140), have
   `(iν C_a − 2B + ν⁴C)/3r`, `−4iν²C/r³` and `5νC/2r⁴`. The linearised W equation, their Eq. (17),
   with their `J₃`, `U₃` and `β₃`, gives `(3iν C_a − 6B + ν⁴C)/3r`, `−4ν²C/r³` and `5iνC/r⁴`.
@@ -1873,10 +2403,11 @@ step that transcribes a formula adds its findings here.
   **(checked)**. Their news is of weight `+2` and half of Moxon et al.'s (2020), Eq. (42).
 - **`H`** is the derivative at fixed `r` in Barkett et al. (2020), and at fixed `y` here and in
   SpECTRE.
-- **`Ψ₀` at scri⁺.** Moxon et al. (2020), Eq. (94b), and the arXiv version of Moxon et al.
-  (2023), Eq. (B2g), have `3/4` as the coefficient of `(ðu′)² Ψ₂` in `Ψ₀′`. SpECTRE has `3/2`
-  and says that the papers are wrong, by the BMS transformations of Boyle (2016), Eqs. (17a–e)
-  (`Actions/ScriObserveInterpolated.hpp`; not derived here).
+- **`Ψ₀` in the inertial frame.** Moxon et al. (2020), Eq. (94b), and the arXiv version of Moxon
+  et al. (2023) have `3/4` as the coefficient of `(ðu′)² Ψ₂` in `Ψ₀′`. It is `3/2`, `6 · (1/2)²`,
+  by the null rotation about `n` that takes one tetrad into the other, and SpECTRE has that and
+  says that the papers are wrong (`Actions/ScriObserveInterpolated.hpp`). **(checked)** on a
+  hole, whose Weyl scalars are of type D.
 - **The published version was corrected** on 2021-08-04: Eqs. (33b), (33d),
   (34b), (51), (78), the inline equation after (78), (79) and (91a), by the
   journal's notice. arXiv v2 is dated 2021-08-20, after it. Use v2 or the
@@ -1906,7 +2437,7 @@ same name is regular at the origin and has another profile.
 
 `test/runtests.jl` runs every file of its list, or the files named as
 arguments; it has no tiers and does not use TreeAMR's shared test code
-**(proposed)**. The suite takes five to six minutes on a machine that is busy with other work, 90 s of them to compile
+**(proposed)**. The suite takes six to seven minutes on a machine that is busy with other work, 90 s of them to compile
 SpacetimeMetrics' second derivatives and its Riemann tensor. The tests hide the
 metric's type from both behind `test/helpers/opaque.jl`, so that they compile once
 and not for each type of metric.
@@ -1934,6 +2465,11 @@ and not for each type of metric.
 - **`evolution_tests`:** the evolution against the null cone at a later time and against the
   linearised solution, its order, stability and noise, the gauge's functions, the observer, the
   checkpoint and the files. It adds some 55 s to the suite, and takes 80 s alone.
+- **`scri_tests`:** the interpolation on the sphere, the gauge transformation against the null
+  rays, no news from moving coordinates, the linearised and the Teukolsky wave's strain, news and
+  `Ψ₄`, the Weyl scalars against the Riemann tensor, the identities, the waveform's file, the
+  entry point on a growing file, and the script on a file in SpECTRE's layout. It adds some 75 s
+  to the suite, and takes over three minutes alone, most of them to compile the Riemann tensor.
 - **`bondi_tests`:** the Bondi–Sachs data against closed forms and against the null cone, the
   spin weights, a rotated sphere, the modes against the provider, the analytic worldtubes'
   vacuum equations and news, and the script on a file in SpECTRE's layout. It adds 20 s
@@ -1988,8 +2524,15 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 - **The hierarchy does not dealias.** Products are formed on the cone's own grid; the filter is
   the only remedy, and is enough on the holes evolved so far. It has not been tried with a strong
   wave.
-- **The evolution is in the worldtube's gauge** until there is another, in which `J` and `U` do not
-  vanish at scri⁺. The values there are not a waveform.
+- **`CharacteristicEvolution` is in the worldtube's gauge** unless `gauge = PartiallyFlatGauge()` is
+  given; the values at scri⁺ are then not a waveform, and `ScriObserver` refuses them.
+- **The waveform is in the Bondi frame of the first cone,** and has its transient and a constant of
+  it in the strain ([above](#the-inertial-time-and-the-frame)).
+- **`Ψ₀` is fragile:** `R³` times a third radial derivative at scri⁺. Its error is the first to
+  show a step that is too long or too many radial points.
+- **The map has to stay invertible on the grid.** An evolution stops with an error if it folds over.
+- **The waveform has met no strong wave from a worldtube** with an exact answer: the nonlinear
+  checks are flat space, single holes and a pulse on a flat worldtube.
 - **A checkpoint is of a worldtube file as it was.** If the solver restarts from before the
   checkpoint and writes other rows, only the time of one row is compared.
 - **`solve_cone` does not check** that `J` at `y = −1` is the worldtube's, nor that it is regular
