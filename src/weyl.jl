@@ -70,48 +70,76 @@ function curvature(jet::MetricJet2)
 end
 
 """
-    radial_triad(γ, n) -> (er, eθ, eφ)
+    radial_triad(γ, n; tetrad = :coordinate) -> (er, eθ, eφ)
 
-The coordinate radial triad at a point in the direction `n` from the sphere's
-centre, orthonormal in the spatial metric `γ`, as contravariant vectors.
-Gram–Schmidt runs over `(−n_y, n_x, 0)`, then `n`, then their cross product, in
-that order, which is the Einstein Toolkit's WeylScal4's. It does not exist where
-`n` is along `z`; an `EquiangularGrid` has no point there.
+The radial triad at a point in the direction `n` from the sphere's centre,
+orthonormal in the spatial metric `γ` and right-handed, as contravariant vectors.
+`e_φ` is along `(−n_y, n_x, 0)` and `e_θ` is the cross product of `e_φ` and `e_r`
+in both of them:
+
+- `tetrad = :coordinate` has for `e_r` the coordinate radial direction `n`, made
+  orthogonal to `e_φ`. Gram–Schmidt in this order is the Einstein Toolkit's
+  WeylScal4's.
+- `tetrad = :normal` has for `e_r` the unit normal of the coordinate sphere,
+  `γ^ij n_j` normalised, so that `e_θ` and `e_φ` are tangent to the sphere.
+
+They are the same where `γ_rθ = γ_rφ = 0`. Neither exists where `n` is along `z`;
+an `EquiangularGrid` has no point there.
 """
-@inline function radial_triad(γ::SMatrix{3,3}, n::SVector{3})
+@inline radial_triad(γ::SMatrix{3,3}, n::SVector{3}; tetrad::Symbol=:coordinate) =
+    radial_triad(tetrad_choice(tetrad), γ, n)
+
+# The choice is a type, so that the code for each tetrad is compiled without the
+# other's: with a branch in it, the default's `Ψ₄` changes in its last bits.
+tetrad_choice(tetrad::Symbol) =
+    tetrad === :coordinate ? Val(:coordinate) :
+    tetrad === :normal ? Val(:normal) :
+    throw(ArgumentError("the tetrads of Ψ₄ are :coordinate, WeylScal4's, and :normal, " *
+                        "from the sphere's unit normal, got :$tetrad"))
+
+@inline function radial_triad(::Val{tetrad}, γ, n) where {tetrad}
     unit(v) = v / sqrt(dot(v, γ * v))
     eφ = unit(SVector(-n[2], n[1], zero(n[1])))
-    er = unit(n - dot(eφ, γ * n) * eφ)
+    er = tetrad === :normal ? unit(inv(γ) * n) : unit(n - dot(eφ, γ * n) * eφ)
     # √γ γ^{ad} [dbc] e_φ^b e_r^c: a unit vector, and orthogonal to both.
     eθ = unit(sqrt(det(γ)) * (inv(γ) * cross(eφ, er)))
     return er, eθ, eφ
 end
 
 """
-    psi4(jet::MetricJet2, n) -> Complex
+    psi4(jet::MetricJet2, n; tetrad = :coordinate) -> Complex
 
 `Ψ₄ = C_abcd k^a m̄^b k^c m̄^d = (E_ij − i B_ij) m̄^i m̄^j` at one point in the
 direction `n` from the sphere's centre, with `k = (ν − e_r)/√2`, `ν` the unit
 normal of the slice, and `m = (e_θ + i e_φ)/√2` from [`radial_triad`](@ref). The
 metric is taken to solve the vacuum equations. For an outgoing wave far out it
 is `−∂_t² (h₊ − i h×)`.
+
+`tetrad = :coordinate` starts from the coordinate radial direction, as WeylScal4;
+with `tetrad = :normal`, `e_r` is the unit normal of the coordinate sphere, and so
+`k` is one of the sphere's null normals and `m` is tangent to it.
 """
-function psi4(jet::MetricJet2, n::SVector{3})
+psi4(jet::MetricJet2, n::SVector{3}; tetrad::Symbol=:coordinate) =
+    psi4(tetrad_choice(tetrad), jet, n)
+
+@noinline function psi4(choice::Val, jet::MetricJet2, n)
     (; γ, E, B) = curvature(jet)
-    _, eθ, eφ = radial_triad(γ, n)
+    _, eθ, eφ = radial_triad(choice, γ, n)
     Q = complex.(E, -B)
     # m̄^i m̄^j Q_ij without conjugating, which `dot` would do.
     return (sum(eθ .* (Q * eθ)) - sum(eφ .* (Q * eφ))) / 2 - im * sum(eθ .* (Q * eφ))
 end
 
 """
-    psi4(s::WorldtubeSample) -> Matrix{ComplexF64}
+    psi4(s::WorldtubeSample; tetrad = :coordinate) -> Matrix{ComplexF64}
 
-`Ψ₄` at the points of the sample's sphere. The sample has to be of a provider of
-the second kind, [`MetricJet2`](@ref).
+`Ψ₄` at the points of the sample's sphere, with the tetrad `:coordinate` or
+`:normal`. The sample has to be of a provider of the second kind,
+[`MetricJet2`](@ref).
 """
-psi4(s::WorldtubeSample{MetricJet2}) = psi4.(s.jets, s.sphere.normals)
-psi4(::WorldtubeSample{MetricJet1}) = throw(ArgumentError(
+psi4(s::WorldtubeSample{MetricJet2}; tetrad::Symbol=:coordinate) =
+    psi4.(tetrad_choice(tetrad), s.jets, s.sphere.normals)
+psi4(::WorldtubeSample{MetricJet1}; tetrad::Symbol=:coordinate) = throw(ArgumentError(
     "Ψ₄ needs second derivatives of the metric, and this sample is of a provider " *
     "that returns MetricJet1; it takes one that returns MetricJet2, such as " *
     "`analytic_provider(m, t; order = 2)`"))
@@ -136,17 +164,20 @@ struct Psi4Modes
 end
 
 """
-    psi4_modes(s::WorldtubeSample; lmax = 8) -> Psi4Modes
+    psi4_modes(s::WorldtubeSample; lmax = 8, tetrad = :coordinate) -> Psi4Modes
 
 The spin −2 transform of `R Ψ₄`, taken at the sphere's own `lmax` and cut to the
 one asked for. The sphere has to resolve the field and not only the reported
 modes: what lies above the sphere's `lmax` is aliased into all of them.
+
+`tetrad` is [`psi4`](@ref)'s, `:coordinate` or `:normal`. The result does not
+record it.
 """
-function psi4_modes(s::WorldtubeSample; lmax::Integer=8)
+function psi4_modes(s::WorldtubeSample; lmax::Integer=8, tetrad::Symbol=:coordinate)
     L = TreeWaveExtract.lmax(s.sphere)
     2 ≤ lmax ≤ L || throw(ArgumentError(
         "the modes of Ψ₄ start at l = 2 and a sphere of lmax = $L has none above " *
         "that, so lmax = $lmax cannot be reported from it"))
-    modes = transform(s.sphere.grid, s.sphere.radius * psi4(s), -2)
+    modes = transform(s.sphere.grid, s.sphere.radius * psi4(s; tetrad), -2)
     return Psi4Modes(s.t, s.sphere.radius, lmax, modes[1:(lmax + 1)^2])
 end

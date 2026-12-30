@@ -109,8 +109,8 @@ julia --project=test --threads=6 scripts/check_evolution.jl
   TreeGeneralizedHarmonic's pointwise algebra has it first.
 - **`Ψ₄ = −∂_t² (h₊ − i h×)`,** and it uses the vacuum equations: on a metric that
   solves them only approximately it is off by half the Ricci tensor.
-- **`radial_triad`'s `e_r` is not the sphere's unit normal** (`CODE.md`, "The tetrad
-  and `Ψ₄`").
+- **`radial_triad`'s default `e_r` is not the sphere's unit normal;** with
+  `tetrad = :normal` it is (`CODE.md`, "The tetrad and `Ψ₄`").
 - **`H` is `∂_u J` at fixed `y`;** `Hr` is the one at fixed Bondi radius, which the papers
   and the linearised solution's closed form mean.
 - **`∂_r β = +(r/8)(…)`:** Moxon et al. (2020), Eqs. (52), (53) and (72b), have the wrong

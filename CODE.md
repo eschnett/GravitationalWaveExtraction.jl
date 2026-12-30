@@ -551,8 +551,11 @@ contracted with `m̄^i m̄^j`.
 
 ### The tetrad and `Ψ₄`
 
-`radial_triad(γ, n)` orthonormalises, by Gram–Schmidt with `γ_ij` and in this
-order, the contravariant vectors
+There are two tetrads, chosen by the keyword `tetrad` of `radial_triad`, `psi4` and
+`psi4_modes`: `:coordinate`, the default, and `:normal`.
+
+**The coordinate tetrad.** `radial_triad(γ, n)` orthonormalises, by Gram–Schmidt with
+`γ_ij` and in this order, the contravariant vectors
 
     v₁ = (−n_y, n_x, 0) → e_φ,     v₂ = n → e_r,
     v₃^a = √γ γ^ad [dbc] e_φ^b e_r^c → e_θ
@@ -562,6 +565,26 @@ tetrad (`WeylScal4.m`, `va`, `vb`, `vc`), that of Baker, Campanelli and Lousto.
 **It starts from `e_φ`,** not from `r̂` as TreeGeneralizedHarmonic's `CODE.md` can
 be read. So `e_φ` is along the circles of constant `θ`, `e_r` is not the
 sphere's normal, and at the poles there is no triad; the grid has no point there.
+
+**The normal-based tetrad,** `tetrad = :normal`, has the unit normal of the coordinate
+sphere, the `s^i` of [the null generators](#the-null-generators), for `e_r`:
+
+    e_r^i = γ^ij n_j/√(γ^kl n_k n_l),     e_φ ∝ (−n_y, n_x, 0),     e_θ = e_φ × e_r
+
+So `k` and `ℓ = (ν + e_r)/√2` are the sphere's null normals, and `e_θ`, `e_φ` and `m` are
+tangent to it. The definition needs the sphere alone; only the phase needs the coordinates.
+
+- **The phase is fixed by `e_φ`,** along the circles of constant `θ` **(proposed)**. They
+  lie in the sphere, so `e_φ` is the same vector in both tetrads, and the two differ by a
+  rotation about it alone. It is also the phase that the harmonics of spin weight `−2`
+  need.
+- **The default is unchanged to the last bit.** The choice is a type inside the package:
+  with a branch in the default's code the compiler changed its last bits, by `3·10⁻¹⁹`.
+- **`Psi4Modes` does not record its tetrad (proposed).** The name would have to go through
+  `RadiatedIntegrals`, which a restart rebuilds from its fields, and change both
+  constructors. So `push!` cannot tell when a caller mixes the two.
+
+With either of them
 
     k = (ν − e_r)/√2,     m = (e_θ + i e_φ)/√2,     ν^a = (1, −β^i)/α
     Ψ₄ = C_abcd k^a m̄^b k^c m̄^d = (E_ij − i B_ij) m̄^i m̄^j
@@ -585,6 +608,56 @@ on a sphere.
   | 1e-1 | 1.57e-1 | 2.821e-5 | 1.1e-16 |
   | 1e-2 | 1.57e-2 | 2.825e-7 | 1.1e-17 |
   | 1e-3 | 1.57e-3 | 2.826e-9 | 9.2e-19 |
+
+**What the choice is worth.** With `sin ψ = γ(e_θ, s)` the angle between the two `e_r`,
+
+    Ψ₄(:normal) − Ψ₄(:coordinate) = −√2 ψ (E_ij − i B_ij) e_r^i m̄^j + O(ψ²)
+
+They are equal where `γ_rθ = γ_rφ = 0`: on Minkowski and on a Kerr-Schild hole without
+spin at the centre the triads agree to `2·10⁻¹⁶`. The largest values over a sphere about
+the origin, for holes of `M = 1` in Kerr-Schild coordinates:
+
+| hole | `Ψ₄`, `R = 40` | difference | relative, `R = 40` | at `R = 320` | the difference falls as | `Ψ₄` as |
+|---|---|---|---|---|---|---|
+| spin `0.8` | 9.9e-9 | 6.6e-12 | 6.7e-4 | 1.1e-5 | `R⁻⁷` | `R⁻⁵` |
+| `2.3` off the centre | 8.2e-8 | 7.4e-9 | 9.0e-2 | 1.2e-2 | `R⁻⁶` | `R⁻⁵` |
+| boosted, `v = 0.37` | 3.9e-6 | 4.3e-7 | 1.1e-1 | 1.5e-2 | `R⁻⁴` | `R⁻³` |
+
+- **None of these is a wave.** They are stationary holes, whose `Ψ₄` is itself an effect of
+  the tetrad, so the relative numbers are not the error of a waveform. For the boosted,
+  spinning and displaced hole above, at `10 M`, the difference is up to `1.7·10⁻⁴` where
+  `Ψ₄` is up to `4.8·10⁻⁴` with one tetrad and `5.2·10⁻⁴` with the other.
+- **On the Teukolsky wave** both factors are of first order in the amplitude `a`, and so the
+  difference is of second: `2.3·10⁻⁴ a²` in the `(2, 0)` mode at `R = 4`, where the mode is
+  `16 a`. The convention `Ψ₄ = −∂_t² h` and its approach as `R⁻⁴` are the same for both.
+- **The normal-based `Ψ₄` is the Riemann tensor's** with its own `k` and `m̄`, to `2.6·10⁻¹⁸`,
+  on the hole and the sphere above.
+
+**What WeylScal4 does.** Its Gram–Schmidt takes `e_φ` first (step 2 read its source), and
+that is the coordinate tetrad.
+
+**What SpECTRE does,** read at `c05896b` (2026-12-18), in
+`src/PointwiseFunctions/GeneralRelativity/`. `gr::psi_4` in `Psi4.cpp` forms a complex `Ψ₄`,
+of which `Psi4Real.cpp` and `Psi4Imag.cpp` take the parts as volume fields;
+`support/Pipelines/Bbh/Inspiral.yaml` observes `Psi4Real`, "for visualization".
+
+- **Its radial vector is neither of the two here.** It is the coordinate vector `x^i` from
+  the origin, divided by its length in `γ_ij`: not the sphere's normal, and not made
+  orthogonal to `e_φ`, as WeylScal4's is.
+- **Its transverse frame is from the Cartesian axes:** `x̂` by Gram–Schmidt of `∂_x` against
+  `r̂`, then `ŷ` of `∂_y` against both, `m̄ = x̂ − i ŷ` without `1/√2`. It is not along `θ` and
+  `φ`, so the result is not a field of spin weight `−2` on a sphere as it stands. It is
+  right-handed for `z > 0` and left-handed for `z < 0`, and degenerate at `z = 0`, where `r̂`,
+  `∂_x` and `∂_y` are in one plane.
+- **`Ψ₄ = −½ U⁸⁺_ij m̄^i m̄^j`,** with `U⁸⁺` the transverse and trace-free part of
+  `E_ij − r^k (D_k K_ij − D_(i K_j)k)` (`WeylPropagating.cpp`, `ProjectionOperators.cpp`). A
+  transcription of it, which is not in the tests, is `−(E_ij − i B_ij) m̄^i m̄^j` for `z > 0`,
+  with `m̄` normalised and `e_r = r̂`, and for `z < 0` the complex conjugate of what the
+  right-handed frame `(r̂, x̂, −ŷ)` gives, to `5·10⁻¹⁸` on the holes above. So its sign is the
+  opposite of the one here.
+- **`tetrad = :normal` is therefore not SpECTRE's tetrad.** What SpECTRE shares with it is the
+  order, `e_r` first and the transverse frame after it. The sphere's normal is what its CCE
+  uses on the worldtube, B(20) [below](#the-null-generators).
 
 ### The modes of `R Ψ₄`
 
@@ -792,7 +865,8 @@ The lapse and the shift in the file are not used; they are formed again from `g_
     ℓ^μ = (ν^μ + s^μ)/N,   N = α − β_i s^i                        B(22)
 
 `s^i` is the sphere's unit normal, which the `e_r` of [`Ψ₄`'s
-triad](#the-tetrad-and-ψ₄) is not. The normalisation is `g(ℓ, ∂_t) = −1`. The derivative
+default triad](#the-tetrad-and-ψ₄) is not, and that of `tetrad = :normal` is.
+The normalisation is `g(ℓ, ∂_t) = −1`. The derivative
 of these along any direction, `d` the metric's and `dn` that of the coordinate normal, is
 
     ds^i = −γ^ij dγ_jk s^k + ½ s^i (s^j dγ_jk s^k) + (γ^ij dn_j − s^i s^j dn_j)/σ

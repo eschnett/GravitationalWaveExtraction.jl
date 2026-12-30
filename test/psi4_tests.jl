@@ -25,9 +25,9 @@ modes_except(modes, lms...) =
      if (l, m) ∉ lms]
 
 # The null vectors `k` and `m̄` as spacetime vectors.
-function null_vectors(m, x, n)
+function null_vectors(m, x, n; tetrad=:coordinate)
     α, β, γ = adm_decompose(m, x)
-    er, eθ, eφ = radial_triad(γ, n)
+    er, eθ, eφ = radial_triad(γ, n; tetrad)
     k = SVector(1 / α, (-β / α - er)...) / √2
     m̄ = SVector(0, (eθ - im * eφ)...) / √2
     return k, m̄
@@ -36,8 +36,8 @@ end
 # `C_abcd k^a m̄^b k^c m̄^d`, `R_ab m̄^a m̄^b` and the size of the Riemann tensor. The
 # Weyl and the Riemann tensor have the same contraction: they differ by terms with
 # g(k, k), g(k, m̄) or g(m̄, m̄), which vanish, in vacuum or not.
-function by_riemann(m, x, n)
-    k, m̄ = null_vectors(m, x, n)
+function by_riemann(m, x, n; tetrad=:coordinate)
+    k, m̄ = null_vectors(m, x, n; tetrad)
     Rm = RiemannTensor(m, x)
     kl = metric(m, x) * k
     full = sum(kl[a] * Rm[a, b, c, d] * m̄[b] * k[c] * m̄[d]
@@ -271,4 +271,154 @@ end
     @test_throws ArgumentError psi4_modes(s)            # lmax = 8 from a sphere of 6
     @test_throws ArgumentError psi4_modes(s; lmax=1)
     @test_throws ArgumentError Psi4Modes(0.0, 10.0, 8, zeros(ComplexF64, 80))
+end
+
+# The rest is about the second tetrad, `tetrad = :normal`, whose `e_r` is the unit
+# normal of the coordinate sphere.
+
+@testset "The normal-based triad is the sphere's normal and an orthonormal tangent frame" begin
+    # Guards what the option is for: an `e_r` with its index not raised, or an `e_θ`
+    # left as the default's, is orthonormal in flat space only or not tangent to the
+    # sphere. The default's `e_r` has to fail the same check, or it says nothing.
+    γ = SMatrix{3,3}(1.3, 0.1, -0.2, 0.1, 0.9, 0.15, -0.2, 0.15, 1.1)
+    ortho, normal, tangent, default = zeros(4)
+    for n in ExtractionSphere((0, 0, 0), 1.0, 4).normals
+        er, eθ, eφ = radial_triad(γ, n; tetrad=:normal)
+        e = hcat(er, eθ, eφ)
+        ortho = max(ortho, maximum(abs, e' * γ * e - I))
+        @test det(e) > 0
+        @test dot(n, er) > 0
+        θ, φ = acos(n[3]), atan(n[2], n[1])
+        ∂θ = SVector(cos(θ) * cos(φ), cos(θ) * sin(φ), -sin(θ))
+        ∂φ = SVector(-sin(θ) * sin(φ), sin(θ) * cos(φ), 0)
+        normal = max(normal, abs(dot(er, γ * ∂θ)), abs(dot(er, γ * ∂φ)))
+        tangent = max(tangent, abs(sum(n .* (eθ + im * eφ))))
+        # The spin phase: `e_φ` is the default's, along ∂_φ.
+        c = radial_triad(γ, n)
+        @test c[3] == eφ
+        @test dot(eθ, γ * c[2]) > 0
+        default = max(default, abs(dot(c[1], γ * ∂θ)))
+    end
+    @info "the normal-based triad" ortho normal tangent default
+    @test ortho < 1e-15
+    @test normal < 1e-15
+    @test tangent < 1e-15
+    @test default > 0.1
+end
+
+@testset "Ψ₄ with the normal-based tetrad is the Riemann tensor's" begin
+    # Guards the contraction with the other triad: `(E − i B)(m̄, m̄)` stands for the
+    # Weyl tensor with `k` and `m̄` only if `e_r` is orthogonal to `m̄` and the triad is
+    # right-handed. The sphere and the hole are those of the default's test.
+    t = 1.75
+    s = second_kind(KERR, ExtractionSphere((0.5, -0.25, 1.0), 10.0, 6), t)
+    err, size, scale, apart = zeros(4)
+    for (jet, x, n) in zip(s.jets, s.sphere.points, s.sphere.normals)
+        full, _, riemann = by_riemann(KERR, SVector(t, x...), n; tetrad=:normal)
+        P = psi4(jet, n; tetrad=:normal)
+        err = max(err, abs(P - full))
+        size, scale = max(size, abs(full)), max(scale, riemann)
+        apart = max(apart, abs(P - psi4(jet, n)))
+    end
+    @info "Ψ₄ of boosted Kerr, normal-based" err size scale apart
+    @test size > 1e-4
+    @test apart > 1e-5                  # it is not the default again
+    @test err < 1e-15 * scale
+end
+
+@testset "The tetrads agree where the radius is orthogonal to the sphere" begin
+    # Guards the claim of when the choice does not matter, `γ_rθ = γ_rφ = 0`. `Ψ₄`
+    # itself vanishes on both metrics, so the triads are compared too.
+    for (name, m) in ("Minkowski" => Minkowski(), "Schwarzschild" => KerrSchild(1.0, 0.0))
+        s = second_kind(OpaqueMetric(m), ExtractionSphere((0, 0, 0), 5.0, 6), 0.0)
+        triads = maximum(zip(s.jets, s.sphere.normals)) do (jet, n)
+            γ = curvature(jet).γ
+            maximum(maximum.(abs, radial_triad(γ, n) .- radial_triad(γ, n; tetrad=:normal)))
+        end
+        Ψ = maximum(abs, psi4(s) - psi4(s; tetrad=:normal))
+        @info "the tetrads on $name" triads Ψ
+        @test triads < 2e-15
+        @test Ψ < 1e-16
+    end
+end
+
+@testset "Between the tetrads Ψ₄ of a hole differs by a known power of the radius" begin
+    # Guards the number `CODE.md` gives for what the choice is worth. The tilt between
+    # the two `e_r` and the component of the curvature it brings in fall by `n` powers
+    # together: 7 for a spin, 6 for a displacement, 4 for a boost, against 5, 5 and 3 of
+    # `Ψ₄` itself.
+    cases = (("spinning", KerrSchild(1.0, 0.8), 7, 5),
+             ("displaced", translate(KerrSchild(1.0, 0.0), SVector(0.0, 1.0, -2.0, 0.5)), 6, 5),
+             ("boosted", boost(KerrSchild(1.0, 0.0), SVector(0.3, 0.1, -0.2)), 4, 3))
+    for (name, m, n, nΨ) in cases
+        rows = map((40.0, 80.0, 160.0, 320.0)) do R
+            s = second_kind(OpaqueMetric(m), ExtractionSphere((0, 0, 0), R, 6), 0.0)
+            Ψ = psi4(s)
+            (maximum(abs, Ψ - psi4(s; tetrad=:normal)), maximum(abs, Ψ))
+        end
+        diff, size = first.(rows), last.(rows)
+        rate(q) = [log2(q[k] / q[k + 1]) for k in 1:3]
+        @info "Ψ₄ of a $name hole, R = 40, 80, 160, 320" repr(diff) repr(diff ./ size) repr(
+            rate(diff)) repr(rate(size))
+        @test all(≈(n; atol=0.05), rate(diff))
+        @test all(≈(nΨ; atol=0.1), rate(size))
+    end
+end
+
+@testset "On the Teukolsky wave the tetrads differ at second order in the amplitude" begin
+    # Guards the convention: both the tilt and the curvature are of first order there,
+    # so a phase, a sign or a factor between the two would show at first order.
+    sphere = ExtractionSphere((0, 0, 0), 4.0, 12)
+    diffs = map((1e-3, 1e-4, 1e-5)) do a
+        s = second_kind(wave(a), sphere, 3.6)
+        c, n = psi4_modes(s), psi4_modes(s; tetrad=:normal)
+        abs(mode(n.modes, 2, 0) - mode(c.modes, 2, 0)) / a^2
+    end
+    @info "the (2, 0) modes' difference over the amplitude squared" diffs
+    @test all(<(3e-4), diffs)
+    @test diffs[1] ≈ diffs[2] rtol = 1e-3
+    @test diffs[2] ≈ diffs[3] rtol = 1e-3
+end
+
+@testset "With either tetrad Ψ₄ is −∂_t² (h₊ − i h×) far out" begin
+    # Guards the option's sign and phase against the strain, as the default's are above.
+    # The step in time is half of that test's: with it the differences' own error, 1e-8,
+    # is a third of what is left at R = 40.
+    a, u, δ = 1e-6, 0.4, 2.5e-3
+    errs = map((5.0, 10.0, 20.0, 40.0)) do R
+        sphere = ExtractionSphere((0, 0, 0), R, 8)
+        strain(t) = map(sphere.points, sphere.normals) do x, n
+            h = metric(wave(1.0), SVector(t, x...))[2:4, 2:4] - I
+            _, eθ, eφ = radial_triad(one(SMatrix{3,3,Float64}), n)
+            R * ((eθ' * h * eθ - eφ' * h * eφ) / 2 - im * (eθ' * h * eφ))
+        end
+        t = R + u
+        ḧ = (-strain(t + 2δ) + 16strain(t + δ) - 30strain(t) + 16strain(t - δ) -
+             strain(t - 2δ)) / 12δ^2
+        s = second_kind(wave(a), sphere, t)
+        map((:coordinate, :normal)) do tetrad
+            maximum(abs, R * psi4(s; tetrad) / a + ḧ)
+        end
+    end
+    @info "R Ψ₄ + ∂_t² (R h) over the amplitude, R = 5, 10, 20, 40" repr(first.(errs)) repr(
+        last.(errs))
+    for tetrad in 1:2, k in 1:3
+        @test errs[k][tetrad] / errs[k + 1][tetrad] ≈ 16 rtol = 0.02
+    end
+end
+
+@testset "The tetrad is :coordinate unless it is asked for, and a wrong name is refused" begin
+    # Guards the callers that do not name one, and against a misspelt name giving the
+    # default's `Ψ₄` in silence.
+    s = second_kind(KERR, ExtractionSphere((0, 0, 0), 10.0, 6), 0.0)
+    n = first(s.sphere.normals)
+    @test psi4(s) == psi4(s; tetrad=:coordinate) != psi4(s; tetrad=:normal)
+    @test psi4_modes(s; lmax=6).modes == psi4_modes(s; lmax=6, tetrad=:coordinate).modes
+    γ = curvature(first(s.jets)).γ
+    for f in (() -> radial_triad(γ, n; tetrad=:sphere),
+              () -> psi4(first(s.jets), n; tetrad=:sphere), () -> psi4(s; tetrad=:sphere),
+              () -> psi4_modes(s; lmax=6, tetrad=:sphere))
+        @test_throws ArgumentError f()
+        @test_throws [":coordinate", ":normal"] f()
+    end
 end
