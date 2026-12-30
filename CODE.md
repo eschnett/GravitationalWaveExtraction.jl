@@ -3,7 +3,7 @@
 **Status.** Steps 0 to 7 of `PLAN.md`: the conventions, [the worldtube
 data](#the-worldtube-data) and [`Ψ₄` at finite radius](#ψ₄-at-finite-radius),
 the first two of the three layers under [The design](#the-design); [the worldtube
-files for SpECTRE](#spectres-cce-as-a-reference), on which SpECTRE itself has not run;
+files for SpECTRE](#spectres-cce-as-a-reference), which SpECTRE has read and whose results agree;
 and the third layer: [the Bondi–Sachs data on the
 worldtube](#the-bondisachs-data-on-the-worldtube), [the hypersurface equations on a
 null cone](#the-null-cone), [the evolution from cone to
@@ -85,6 +85,7 @@ user. `PLAN.md` says which step builds what, and `HISTORY.md` who decided it and
   - [The reference run](#the-reference-run)
   - [How SpECTRE forms the Bondi–Sachs data](#how-spectre-forms-the-bondisachs-data)
   - [SpECTRE's waveform](#spectres-waveform)
+  - [What SpECTRE returned](#what-spectre-returned)
 - [Where the papers disagree](#where-the-papers-disagree)
 - [SpECTRE's analytic test solutions](#spectres-analytic-test-solutions)
 - [Tests](#tests)
@@ -1010,8 +1011,8 @@ In `bondi_tests`. "The modes" is the production path.
   0.6 ms from a sample. A run of `5000 M` at `M/8` takes a minute (an estimate).
 
 `scripts/compare_bondi.jl WORLDTUBE BONDI` compares this, quantity by quantity, with the
-`BondiCceRXXXX.h5` that SpECTRE's `PreprocessCceWorldtube` leaves. **It has not been run on a
-file of SpECTRE's,** only on one made here in its layout.
+`BondiCceRXXXX.h5` that SpECTRE's `PreprocessCceWorldtube` leaves. On SpECTRE's own files the
+two agree to rounding ([What SpECTRE returned](#what-spectre-returned)).
 
 ## The null cone
 
@@ -2097,7 +2098,8 @@ The closed forms come back from the transformation, through the modes, to `6·10
 
 SpECTRE's standalone `CharacteristicExtract` can take this package's worldtubes and
 return a waveform, before the package's own characteristic code exists and as a check
-of it afterwards. It has not run on them yet ([below](#the-reference-run)).
+of it afterwards. It has run on them, and agrees ([What SpECTRE
+returned](#what-spectre-returned)).
 
 Everything here about SpECTRE is from its source, `sxs-collaboration/spectre` at
 `c05896b` (`develop`, 2026-12-18), read on 2026-12-30. The files that decide are the
@@ -2222,9 +2224,8 @@ Measured (`spectre_tests`):
 
 ### The reference run
 
-`scripts/` takes the Teukolsky wave through SpECTRE. **SpECTRE's part has not been run:** its
-executables are for Linux, and fetching them is Erik's step (`PLAN.md`, "What Erik
-decided").
+`scripts/` takes the Teukolsky wave through SpECTRE. SpECTRE's part ran on Symmetry on
+2026-12-30 ([What SpECTRE returned](#what-spectre-returned)); its executables are for Linux.
 
 1. `write_teukolsky_worldtube.jl DIR` writes the worldtubes at `R = 50` and `100`, in this
    package's format and in SpECTRE's.
@@ -2314,8 +2315,9 @@ package's data, before any evolution.
 
 `scripts/compare_spectre.jl REDUCTION.h5 WAVEFORM.h5 RADIUS [SKIP]` compares, mode by mode, the
 `CharacteristicExtractReduction.h5` of `CharacteristicExtract` with a waveform file of this
-package for the same worldtube, all seven outputs. **It has not been run on a file of
-SpECTRE's,** only on one made here in its layout. What it assumes, read at `c05896b`:
+package for the same worldtube, all seven outputs. It has run on SpECTRE's files, which have
+the layout assumed ([What SpECTRE returned](#what-spectre-returned)). What it assumes, read at
+`c05896b`:
 
 | assumption | status |
 |---|---|
@@ -2332,6 +2334,56 @@ SpECTRE's,** only on one made here in its layout. What it assumes, read at `c058
 SpECTRE also writes `EthInertialRetardedTime`, `ðů` at the interpolated time, which this package
 does not. Its map and inertial time are not filtered, `H` loses its value at both ends to the
 filter, and `∂_yJ` at the worldtube is the cone's: the two differ by truncation there.
+
+### What SpECTRE returned
+
+SpECTRE `v2026.11.17`, the release's `CceExecutables-x86-64`, ran on Symmetry on 2026-12-30
+(job 659767, an EPYC node, `scripts/spectre/symmetry_job.sh`) on the two worldtubes of [the
+reference run](#the-reference-run), with the inputs of `scripts/spectre/` unchanged. It read
+the files without complaint; both radii took `4 min 42 s`.
+
+- **The points agree in order** with `WriteCceWorldtubeCoordsToFile`'s, to `5·10⁻¹⁴` at
+  `R = 50` and `1·10⁻¹³` at `100`. `φ` runs first, as the source said and the tutorial does not.
+- **The Bondi–Sachs data on the worldtube agree to rounding.** `compare_bondi.jl` on SpECTRE's
+  `BondiCceRXXXX.h5`, over all 513 times: the largest difference of any mode of `R, ∂_uR, β, Q,
+  U, W, J, H, ∂_rJ` is `9·10⁻¹³`, in `H` of size `10⁻⁴`, and `4·10⁻¹³` in `R` of size 354. The two
+  codes share no code and no formula's transcription.
+- **SpECTRE's strain against the analytic one** (`compare_strain.jl`): the `(2, 0)` mode is off
+  by `3.9·10⁻⁵` of its peak from `R = 50` and `5.6·10⁻⁵` from `100`; without a constant,
+  `3.4·10⁻⁵` and `5.1·10⁻⁵`. This package's is off by `3.1·10⁻⁶` and `1.2·10⁻⁶` on the same
+  worldtubes. Every other mode is below `1.6·10⁻⁶` and `4.3·10⁻⁷` of the peak, in both codes to
+  three digits: that part is in the data.
+- **This package against SpECTRE** (`compare_spectre.jl`), the largest difference of any mode
+  over SpECTRE's largest, at this package's defaults (steps of `1/4`, 12 radial points):
+
+  | | strain | news | `Ψ₄` | `Ψ₃` | `Ψ₂` | `Ψ₁` | `Ψ₀` |
+  |---|---|---|---|---|---|---|---|
+  | `R = 50` | 3.6e-5 | 2.3e-6 | 2.2e-5 | 2.3e-6 | 9.7e-6 | 1.1e-3 | **2.1** |
+  | `R = 100` | 5.5e-5 | 1.5e-6 | 2.1e-5 | 1.5e-6 | 9.6e-6 | 2.5e-3 | **7.8** |
+
+  The strain's difference is SpECTRE's own distance from the analytic one.
+- **`Ψ₀` at the defaults is wrong, and converges to SpECTRE's.** Its error is the step's error
+  in `J`, differentiated three times in `y` at scri⁺ and multiplied by `R³`. It grows with the
+  radius and with the radial points, and falls at fourth order in the step:
+
+  | `R = 50`, radial points | 6 | 8 | 10 | 12 | 16 |
+  |---|---|---|---|---|---|
+  | steps of `1/4` | 0.078 | 0.32 | 0.89 | 2.1 | 8.0 |
+  | steps of `1/8` | | 0.020 | | 0.13 | |
+  | steps of `1/16` | | 0.0018 | | 0.0084 | |
+
+  At `R = 100` and steps of `1/4` it is `0.31, 1.3, 3.5, 7.8, 28`. `Ψ₁` falls from `1.1·10⁻³` to
+  `4.3·10⁻⁴` with the step and stays there. So `Ψ₀` from a distant worldtube needs steps of
+  `1/16` or shorter with 8 radial points, or another way to form it; the defaults are not
+  changed **(open)**. The strain, the news and `Ψ₄ … Ψ₂` do not depend on the radial points at
+  this level.
+- **The first cone differed and did not matter:** SpECTRE ran with its example's
+  `CauchySecondOrder`, this package with the cubic ansatz. Both start before the pulse, where
+  the cone is flat, so both are in the same Bondi frame.
+- **Cost, on different machines:** SpECTRE `2 min 13 s` for the `64 M` of one radius at its
+  `LMax = 20` and 15 radial points; this package `33 s` on a laptop at `ℓ_max = 8` and 12.
+- **A bug the run found:** `compare_spectre.jl` called from the command line without `SKIP`
+  passed `Base.skip` for the number. The tests call the function and did not see it.
 
 ## Where the papers disagree
 
@@ -2516,8 +2568,9 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 - **SpacetimeMetrics has no Teukolsky wave.** `test/helpers/teukolsky.jl` is a copy
   of TreeGeneralizedHarmonic's, on which this package cannot depend. It goes when
   the wave moves to SpacetimeMetrics. The scripts load it from there **(proposed)**.
-- **SpECTRE has not read a file of this package.** The order of a row above all rests on
-  reading its source, against its tutorial.
+- **`Ψ₀` at the defaults is wrong for a distant worldtube,** and `Ψ₁` is good to `10⁻³` only:
+  the step's error, differentiated in `y` at scri⁺ and multiplied by powers of `R` ([What
+  SpECTRE returned](#what-spectre-returned)).
 - **The Bondi–Sachs data are formed on the sphere's own grid,** without dealiasing. A worldtube
   whose `ℓ_max` just resolves the metric has `Q` two digits worse than `g_ab`; `lmax` helps
   against the products and not against modes the file does not have.

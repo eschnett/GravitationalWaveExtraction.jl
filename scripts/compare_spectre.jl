@@ -63,8 +63,9 @@ end
 if abspath(PROGRAM_FILE) == @__FILE__
     length(ARGS) in (3, 4) || error(
         "usage: compare_spectre.jl REDUCTION_FILE WAVEFORM_FILE RADIUS [SKIP]")
-    skip = length(ARGS) == 4 ? parse(Float64, ARGS[4]) : 0.0
-    result = compare_spectre(ARGS[1], ARGS[2], parse(Float64, ARGS[3]); skip)
+    # Not called `skip`: at top level that name is `Base.skip`, and the function was passed.
+    skipped = length(ARGS) == 4 ? parse(Float64, ARGS[4]) : 0.0
+    result = compare_spectre(ARGS[1], ARGS[2], parse(Float64, ARGS[3]); skip=skipped)
     for (name, (; largest, modes, times)) in pairs(result)
         println(name, ": the largest of SpECTRE's modes from ", times[1], " to ", times[2],
                 " is ", largest, "; the largest differences")

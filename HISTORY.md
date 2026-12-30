@@ -12,6 +12,7 @@
 - [Step 6 — Evolution in retarded time](#step-6--evolution-in-retarded-time)
 - [The normal-based tetrad for `Ψ₄`](#the-normal-based-tetrad-for-ψ₄)
 - [Step 7 — Scri⁺: gauge, news, strain, Weyl scalars](#step-7--scri-gauge-news-strain-weyl-scalars)
+- [SpECTRE's reference run](#spectres-reference-run)
 
 ## Origin
 
@@ -343,3 +344,21 @@ the wavy surface, `2·10⁻⁸` on the moving holes.
 - `scripts/compare_spectre.jl` is new, beside `compare_strain.jl`, which is about the Teukolsky
   wave alone.
 - `ðů`, which SpECTRE writes too, is not written.
+
+## SpECTRE's reference run
+
+**2026-12-30.** Erik asked for SpECTRE to be run on Symmetry and compared. Its release
+`v2026.11.17` executables were fetched there (the tarball's SHA-256 is the release's), and one
+job ran both radii of the Teukolsky wave (`scripts/spectre/symmetry_job.sh`, job 659767).
+
+- SpECTRE read this package's files; the points' order, which rested on reading its source
+  against its tutorial, is right.
+- Its Bondi–Sachs data on the worldtube are this package's to rounding.
+- The strain, the news and `Ψ₄ … Ψ₂` agree; this package's strain is ten times nearer the
+  analytic one than SpECTRE's at its example's settings.
+- `Ψ₀` at this package's defaults is wrong for a worldtube at `50 M` or beyond, and converges
+  to SpECTRE's at fourth order in the step. Nothing was changed for it.
+- `scripts/compare_spectre.jl` failed from the command line without `SKIP`, and was fixed.
+
+The numbers are `CODE.md`, "What SpECTRE returned". The suite was not run again: the change
+to code is in a script's command-line block, which no test runs.

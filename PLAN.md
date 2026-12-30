@@ -8,12 +8,12 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Steps 0 to 7 are done** (2026-12-30), steps 3, 4 and 7 without SpECTRE's own rows,
-and with them milestones W1, W2 and W4: the scaffolding and `CODE.md`
+**Steps 0 to 7 are done** (2026-12-30), SpECTRE's rows of steps 3, 4 and 7 included,
+and with them milestones W1 to W4: the scaffolding and `CODE.md`
 with the conventions and the checked literature; the spheres, the provider,
 the worldtube samples, their modes and the files; `Ψ₄` at finite radius with the ADM integrals and the radiated quantities;
-the writer and the scripts for SpECTRE's CCE, which has not read a file
-of ours yet; the Bondi–Sachs data on the worldtube with the analytic
+the writer and the scripts for SpECTRE's CCE, which has read our files
+and agrees; the Bondi–Sachs data on the worldtube with the analytic
 worldtubes; the null cone's grid with the hierarchy of hypersurface
 equations; the evolution from cone to cone; and the partially flat gauge
 with the waveform at scri⁺. Step 8, in TreeGeneralizedHarmonic, is next and
@@ -119,7 +119,7 @@ solver's and runs where the solver runs.
   sign and normalisation.
 - **W3 — A reference waveform.** Step 3. *Accept:* SpECTRE's standalone
   CCE reads the package's worldtube file and returns the Teukolsky wave's
-  strain.
+  strain. *(Done 2026-12-30.)*
 - **W4 — CCE on analytic worldtubes.** Steps 4 to 7. *Accept:* the
   linearised Bondi–Sachs solution's news converges spectrally; the pure
   gauge solutions give zero news at truncation. *(Done 2026-12-30.)*
@@ -320,6 +320,11 @@ tutorial; `CODE.md`, "SpECTRE's CCE as a reference".**)**
   3. `scripts/check_spectre_points.jl`, before any strain is trusted;
   4. `scripts/compare_strain.jl`, whose "largest error of the (2, 0) mode
      over the peak" is the number to record.
+- **Unblocked on 2026-12-30** (Erik: "run spectre on symmetry and
+  compare"; job 659767). SpECTRE read the files. The points agree in
+  order to `10⁻¹³`. Its strain's `(2, 0)` mode is the analytic one to
+  `3.9·10⁻⁵` of the peak from `R = 50` and `5.6·10⁻⁵` from `100`. That is
+  milestone W3. `CODE.md`, "What SpECTRE returned".
 
   `CLAUDE.md` has the commands in full.
 - **The run leaves `BondiCceRXXXX.h5` behind,** with SpECTRE's Bondi–Sachs
@@ -376,8 +381,9 @@ data on the worldtube".**)** What it found:
   for a strongly displaced hole at a small radius.
 - **No radial derivative is a boundary value of the hierarchy:** step 5
   takes `β, Q, U, W, H` and the coefficients `R`, `ðR/R`, `∂_u R/R`.
-- **The comparison with SpECTRE's `BondiCceRXXXX.h5`** is a script, tested
-  on a file made here, and has not run against SpECTRE.
+- **The comparison with SpECTRE's `BondiCceRXXXX.h5`** ran on 2026-12-30:
+  all nine quantities agree to rounding at every one of 513 times, at
+  both radii.
 
 ## Step 5 — The null cone: grid and hypersurface solves
 
@@ -516,7 +522,15 @@ are `CODE.md`, "The evolution".**)** What it found:
 - **SpECTRE's output** on step 3's files agrees, to the two codes'
   truncation, once its rows exist.
 
-**(Done 2026-12-30, SpECTRE's row blocked:** 3572 assertions at one and at
+**SpECTRE's row, 2026-12-30:** the strain, the news and `Ψ₄ … Ψ₂` agree
+with SpECTRE's to between `2·10⁻⁶` and `6·10⁻⁵` of their size, the strain's
+difference being SpECTRE's own distance from the analytic one; `Ψ₁` to
+`10⁻³`. **`Ψ₀` at the defaults does not agree:** it is off by 2 to 8 times
+its size, the step's error times `R³`. It converges to SpECTRE's at fourth
+order in the step, to `2·10⁻³` at steps of `1/16` with 8 radial points.
+What to do about it is **(open)**. `CODE.md`, "What SpECTRE returned".
+
+**(Done 2026-12-30, SpECTRE's row blocked then:** 3572 assertions at one and at
 four threads; the suite takes six minutes. The formulas, their sources and
 the numbers are `CODE.md`, "The waveform at scri⁺".**)** What it found:
 
