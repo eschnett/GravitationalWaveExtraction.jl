@@ -18,7 +18,7 @@ using AbstractSphericalHarmonics
 # Loaded for its extension of AbstractSphericalHarmonics: the transforms on an
 # `EquiangularGrid` exist only once this package is loaded.
 import FastSphericalHarmonics
-using FastTransforms: ft_set_num_threads
+using FastTransforms: ft_fftw_plan_with_nthreads, ft_set_num_threads
 using HDF5
 using LinearAlgebra
 using StaticArrays

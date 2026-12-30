@@ -7,18 +7,29 @@
 # "Known limitations"). OpenMP keeps the thread count per calling thread, so it
 # is set before every call. Every transform of this package goes through
 # `transform` and `evaluate`.
+#
+# FFTW is told to plan for one thread as well: a plan for more hands these small
+# transforms to other threads and waits for them, ten to fifty times longer than they
+# take. The backend makes a plan when it first meets a pair `(s, ℓ_max)`, so this too
+# is set before every call.
 const TRANSFORM_LOCK = ReentrantLock()
+
+function one_thread()
+    ft_set_num_threads(1)
+    ft_fftw_plan_with_nthreads(1)
+    return nothing
+end
 
 function transform(grid, f::AbstractMatrix, s::Integer)
     return @lock TRANSFORM_LOCK begin
-        ft_set_num_threads(1)
+        one_thread()
         ash_transform(grid, f, s)
     end
 end
 
 function evaluate(grid, flm::AbstractVector, s::Integer)
     return @lock TRANSFORM_LOCK begin
-        ft_set_num_threads(1)
+        one_thread()
         ash_evaluate(grid, flm, s)
     end
 end

@@ -496,9 +496,9 @@ its last and no row is bit for bit that of an uninterrupted run.
 
 | `ℓ_max` | `sample` | `worldtube_modes` | `push!` | a row |
 |---|---|---|---|---|
-| 16 | 0.12 ms | 9.0 ms | 1.1 ms | 198 kB |
-| 20 | 0.21 ms | 9.9 ms | 1.0 ms | 298 kB |
-| 24 | 0.28 ms | 9.4 ms | 1.1 ms | 424 kB |
+| 16 | 0.12 ms | 0.6 ms | 0.9 ms | 198 kB |
+| 20 | 0.18 ms | 1.3 ms | 0.9 ms | 298 kB |
+| 24 | 0.26 ms | 1.3 ms | 0.8 ms | 424 kB |
 
 (An M-series laptop, one thread, the analytic provider of a boosted spinning
 hole.) A run of `5000 M` sampled every `M/8` at `ℓ_max = 20` makes 12 GB a
@@ -708,9 +708,9 @@ them back: a run continued from them is the uninterrupted one to the bit.
 
 | `ℓ_max` | `psi4` | `psi4_modes` | `adm_integrals` |
 |---|---|---|---|
-| 8 | 0.33 ms | 0.45 ms | 0.8 ms |
-| 16 | 1.3 ms | 1.5 ms | 1.6 ms |
-| 24 | 2.6 ms | 2.8 ms | 1.5 ms |
+| 8 | 0.33 ms | 0.34 ms | 0.02 ms |
+| 16 | 1.2 ms | 1.2 ms | 0.09 ms |
+| 24 | 2.6 ms | 2.6 ms | 0.18 ms |
 
 A `push!` takes 2 µs. Nothing here is written to a file; that waits for the
 solver's step.
@@ -906,8 +906,8 @@ In `bondi_tests`. "The modes" is the production path.
   (`3.1·10⁻¹²`) at 28.
 - **The Teukolsky wave** has `J̄ = h₊ − i h×` at the worldtube to `9·10⁻⁵ a²`, at `r = 4`,
   and its modes other than `(2, 0)` are of second order in `J, β, U` and `W`.
-- **The cost** at one time: 10 ms from the modes at `ℓ_max = 16` to `24`, nearly all of it
-  the 40 transforms, and 1 to 2 ms from a sample. A run of `5000 M` at `M/8` takes 7 minutes.
+- **The cost** at one time: 0.8 to 1.6 ms from the modes at `ℓ_max = 16` to `24`, and 0.3 to
+  0.6 ms from a sample. A run of `5000 M` at `M/8` takes a minute (an estimate).
 
 `scripts/compare_bondi.jl WORLDTUBE BONDI` compares this, quantity by quantity, with the
 `BondiCceRXXXX.h5` that SpECTRE's `PreprocessCceWorldtube` leaves. **It has not been run on a
@@ -1185,14 +1185,13 @@ is what limits: a factor of about 20 to 100 for every four degrees.
 
   | `ℓ_max` | `n = 12` | `n = 16` | `n = 20` |
   |---|---|---|---|
-  | 16 | 96 ms | 133 ms | 160 ms |
-  | 20 | 75–112 ms | 150 ms | 203 ms |
-  | 24 | 88 ms | 127 ms | 175 ms |
+  | 16 | 6 ms | 10 ms | 12 ms |
+  | 20 | 14 ms | 19 ms | 24 ms |
+  | 24 | 13 ms | 20 ms | 22 ms |
 
-  About 70 % of it are the transforms, 13 there and 18 back for each sphere at 0.15 to
-  0.25 ms. They take turns whatever the threads. `H`'s systems take 1 to 3 ms, and the algebra at
-  the points the rest, with 24 to 80 MB of allocations. By the numbers of the plan, four solves
-  a step of `M/4`, a run of `5000 M` at `ℓ_max = 20` and `n = 16` takes 3.3 hours (an estimate).
+  About 60 % of it are the transforms, 13 there and 18 back for each sphere at 10 to 24 µs. They
+  take turns whatever the threads. `H`'s systems take 1 to 3 ms, and the algebra at the points
+  the rest, with 24 to 80 MB of allocations.
 
 ## The analytic worldtubes
 
@@ -1609,13 +1608,20 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
     the lock is right. The cause is not known: a likely one is that the OpenMP
     library mistakes one of Julia's threads for another (unverified).
   - A lock and one OpenMP thread, `ft_set_num_threads(1)` before every call,
-    gave no wrong result in some 10⁴, and are no slower: 162 µs against 189 at
-    `ℓ_max = 16`, 148 against 167 at 24, 324 against 323 at 48.
+    gave no wrong result in some 10⁴, and are no slower.
 
   `transform` and `evaluate` in `src/modes.jl` do the last, and all of this
   package's transforms have to go through them. **They do not protect** against
   a caller that uses AbstractSphericalHarmonics directly in another task at the
   same time, such as a horizon finder: the plans are shared.
+- **FFTW has to plan the transforms for one thread.** By default it plans them for several,
+  and then nearly the whole time of these small transforms goes into waking threads and waiting
+  for them: 125, 190, 217 and 158 µs at `ℓ_max = 12, 16, 20, 24`, against 4.5, 10, 24 and 22 µs
+  with `ft_fftw_plan_with_nthreads(1)`, which `transform` and `evaluate` call too. The backend
+  plans when it first meets a pair `(s, ℓ_max)` and keeps the plan, so a caller that uses
+  AbstractSphericalHarmonics directly before this package leaves it slow ones. The setting is the
+  whole process's: FFTW.jl's own plans made afterwards are for one thread as well, unless
+  `FFTW.set_num_threads` is called again.
 - **`ash_transform!` and `ash_evaluate!` allocate** a matrix of coefficients
   per call, although they are in place in their arguments. The 42 transforms of
   `worldtube_modes` allocate 1.8 MB at `ℓ_max = 20`.
