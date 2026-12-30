@@ -9,6 +9,7 @@
 - [Step 3 — Worldtube files for SpECTRE's CCE](#step-3--worldtube-files-for-spectres-cce)
 - [Step 4 — Bondi–Sachs data on the worldtube](#step-4--bondisachs-data-on-the-worldtube)
 - [Step 5 — The null cone: grid and hypersurface solves](#step-5--the-null-cone-grid-and-hypersurface-solves)
+- [The normal-based tetrad for `Ψ₄`](#the-normal-based-tetrad-for-ψ₄)
 
 ## Origin
 
@@ -232,3 +233,23 @@ holes. All five equations hold there to `10⁻⁹` or better, converging geometr
 - The reference in the volume is a new helper, `test/helpers/cone_volume.jl`, in `Float64` on the
   whole cone. `null_cone.jl` was not extended.
 - `scripts/check_cone.jl` has the larger comparison and the cost.
+
+## The normal-based tetrad for `Ψ₄`
+
+**2026-12-30.** Erik asked whether the tetrad of WeylScal4 is a good choice and what SpECTRE does,
+and then for the normal-based tetrad as an option. It is `tetrad = :normal`; the default is
+WeylScal4's as before, to the last bit. The formulas and the numbers are in `CODE.md`, "The
+tetrad and `Ψ₄`".
+
+**What it found:**
+
+- **SpECTRE's `Ψ₄` has neither tetrad.** It starts from the normalised coordinate vector `x^i`, not
+  the sphere's normal, and its transverse frame is from the Cartesian axes, left-handed for
+  `z < 0`; its sign is the opposite one.
+- **On holes the choice is worth one or two powers of the radius** less than `Ψ₄` itself, and on the
+  Teukolsky wave it is of second order in the amplitude.
+- **A branch on the tetrad in the default's code changed its last bits,** by the compiler alone, so
+  the choice is a type inside the package.
+
+**Proposed:** `e_φ` along the coordinate `φ` direction in both tetrads, and `Psi4Modes` without a
+record of its tetrad.
