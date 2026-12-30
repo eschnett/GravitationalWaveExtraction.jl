@@ -8,10 +8,11 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Nothing is built.** The package is `Pkg.generate`'s skeleton, and the
-directory is not a git repository yet. **Erik accepted the plan's open items
-on 2026-12-30** ([what Erik decided](#what-erik-decided), at the end); every
-other choice below is **(proposed)**.
+**Step 0 is done** (2026-12-30): the scaffolding, and `CODE.md` with the
+conventions and the checked literature. The design lives in `CODE.md` from
+here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
+decided](#what-erik-decided), at the end); every other choice below is
+**(proposed)**.
 
 **Contents**
 
@@ -74,7 +75,10 @@ TreeGeneralizedHarmonic's `GHADMProvider`:
 - a second kind adds `∂_i∂_j g_ab` and `∂_i∂_t g_ab`, for `Ψ₄` only.
 
 So TreeGeneralizedHarmonic depends on this package, not the other way
-round. The tests here use analytic providers from SpacetimeMetrics.
+round. The tests here use analytic providers from SpacetimeMetrics. It has
+no Teukolsky wave: that is TreeGeneralizedHarmonic's `src/teukolsky.jl`, on
+which this package cannot depend, so the tests carry a copy until the wave
+moves to SpacetimeMetrics.
 
 **The algorithm** is SpECTRE's (Moxon, Scheel and Teukolsky 2020, 2023):
 
@@ -147,11 +151,15 @@ an agent", apply as written there, with these differences:
   - the spin-weighted harmonics are AbstractSphericalHarmonics', with its
     mode layout and its `ð`;
   - the dyad `q^A` and the spin weight of each Bondi–Sachs variable;
-  - `h = h₊ − i h×` and `Ψ₄ = ∂_t² h̄` or its negative, to be fixed in
-    step 2 against the Teukolsky wave.
+  - `h = h₊ − i h×` and `Ψ₄ = ∂_t² h` or its negative, to be fixed in
+    step 2 against the Teukolsky wave. Both have spin weight `−2`.
 
 **Accept:** the suite runs and is empty of physics; `CODE.md` has the
 conventions with their sources.
+
+**(Done 2026-12-30:** 536 assertions in six seconds at one and at four
+threads. The harmonics, `ð` and the dyad are SpECTRE's, checked numerically.
+The record is `HISTORY.md`, "Step 0".**)**
 
 ## Step 1 — Spheres and worldtube data
 
@@ -300,8 +308,9 @@ ordering first, with SpECTRE's `WriteCceWorldtubeCoordsToFile`.
 
 **Changes:**
 
-- **`∂_u J = H`** at fixed `y`, with the term from the moving grid,
-  `(1 − y)(∂_u R / R) ∂_y J`.
+- **`∂_u J = H`** at fixed `y`, where `H` is the derivative at fixed `y`
+  that the hierarchy returns (`CODE.md`, "The compactified radius and
+  `H`"). Nothing is added for the moving grid.
 - **The stepper:** classical Runge–Kutta with a step of two worldtube
   samples, so that every stage falls on a sample and nothing is
   interpolated in time.
@@ -450,6 +459,6 @@ radius, and a larger radius is decided from that.
   relativity waveforms", Class. Quantum Grav. 28, 195015 (2011).
 - SpECTRE's CCE tutorial, <https://spectre-code.org/tutorial_cce.html>.
 
-The citations and the list of SpECTRE's analytic test solutions are from
-memory. Step 0 checks each against its source before `CODE.md` cites an
-equation.
+Step 0 checked this list and SpECTRE's analytic test solutions against
+their sources. The corrected list, with arXiv numbers and the papers'
+misprints, is `CODE.md`, "Literature" and "Where the papers disagree".
