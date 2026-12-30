@@ -11,6 +11,8 @@ using StaticArrays
 using Test
 using TreeWaveExtract
 
+isdefined(@__MODULE__, :OpaqueMetric) || include("helpers/opaque.jl")
+
 const Big4 = SVector{4,BigFloat}
 const FIRST_STEP = big"1e-20"       # error about 1e-40
 const SECOND_STEP = big"1e-15"      # error about 1e-30
@@ -102,12 +104,12 @@ end
 
 @testset "The second kind has the second derivatives" begin
     # Guards the layout of the second kind, as above, and that its first part is
-    # the first kind. One hole, with everything on: SpacetimeMetrics' second
-    # derivatives take 10 to 25 seconds to compile for each type of metric.
+    # the first kind. One hole, with everything on, behind `OpaqueMetric`, for which
+    # SpacetimeMetrics' second derivatives compile once for the suite.
     name, m = last(HOLES)
     f(x) = metric(m, x)
     first_kind = analytic_provider(m, TIME)(SPHERE.points)
-    second_kind = analytic_provider(m, TIME; order=2)(SPHERE.points)
+    second_kind = analytic_provider(OpaqueMetric(m), TIME; order=2)(SPHERE.points)
     @test eltype(second_kind) == MetricJet2 && isbitstype(MetricJet2)
     @test size(second_kind) == size(SPHERE.points)
     @test maximum(zip(first_kind, second_kind)) do (a, b)
@@ -185,7 +187,7 @@ end
     # against a provider that answers in another shape or with bare arrays.
     m = last(HOLES[4])
     s1 = sample(analytic_provider(m, TIME), SPHERE, TIME)
-    s2 = sample(analytic_provider(m, TIME; order=2), SPHERE, TIME)
+    s2 = sample(analytic_provider(OpaqueMetric(m), TIME; order=2), SPHERE, TIME)
     @test s1.t == TIME && s1.sphere === SPHERE
     @test eltype(s1.jets) == MetricJet1 && eltype(s2.jets) == MetricJet2
     @test maximum(maximum(abs, a.∂rβ - b.∂rβ) for (a, b) in zip(s1.values, s2.values)) < 1e-15

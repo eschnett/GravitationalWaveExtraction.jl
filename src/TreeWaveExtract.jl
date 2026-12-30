@@ -6,7 +6,8 @@ Cauchy-characteristic extraction from worldtube data, with `Ψ₄` at finite
 radius as a cross-check. `CODE.md` is the design. So far there are the
 worldtube data: [`ExtractionSphere`](@ref), [`sample`](@ref),
 [`worldtube_modes`](@ref) and the files, [`open_worldtube`](@ref) and
-[`read_worldtube`](@ref).
+[`read_worldtube`](@ref); and `Ψ₄` at finite radius: [`psi4_modes`](@ref),
+[`adm_integrals`](@ref) and [`RadiatedIntegrals`](@ref).
 """
 module TreeWaveExtract
 
@@ -24,11 +25,17 @@ export MetricJet1, MetricJet2, metric_time_derivative, analytic_provider
 export WorldtubeValues, WorldtubeSample, sample
 export WORLDTUBE_QUANTITIES, WorldtubeModes, worldtube_modes
 export WorldtubeFile, WorldtubeSeries, open_worldtube, read_worldtube
+export psi4, Psi4Modes, psi4_modes
+export ADMIntegrals, adm_integrals
+export RadiatedIntegrals, radiated_flux
 
 include("sphere.jl")
 include("provider.jl")
 include("sample.jl")
 include("modes.jl")
 include("file.jl")
+include("weyl.jl")
+include("adm.jl")
+include("radiation.jl")
 
 end # module TreeWaveExtract

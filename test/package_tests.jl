@@ -15,7 +15,8 @@ using TreeWaveExtract
               :metric_time_derivative, :analytic_provider, :WorldtubeValues,
               :WorldtubeSample, :sample, :WORLDTUBE_QUANTITIES, :WorldtubeModes,
               :worldtube_modes, :WorldtubeFile, :WorldtubeSeries, :open_worldtube,
-              :read_worldtube]
+              :read_worldtube, :psi4, :Psi4Modes, :psi4_modes, :ADMIntegrals,
+              :adm_integrals, :RadiatedIntegrals, :radiated_flux]
     @test issetequal(names(TreeWaveExtract), public)
     @test all(name -> isdefined(TreeWaveExtract, name), public)
 end

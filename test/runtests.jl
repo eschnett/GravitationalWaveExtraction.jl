@@ -7,7 +7,8 @@ using Test
 
 # Every test file, in the order they run. Each runs on its own.
 const TEST_FILES = ["package_tests", "conventions_tests", "sample_tests",
-                    "modes_tests", "file_tests"]
+                    "modes_tests", "file_tests", "psi4_tests", "adm_tests",
+                    "radiation_tests"]
 
 const UNKNOWN = setdiff(ARGS, TEST_FILES)
 isempty(UNKNOWN) || throw(ArgumentError(
