@@ -1152,8 +1152,8 @@ the reference at `ℓ_max = 32`. The largest `|J|` is 0.30, 0.13 and 0.005.
 The last digits are the reference's. Twelve radial points hold these solutions, and `ℓ_max`
 is what limits: a factor of about 20 to 100 for every four degrees.
 
-- **Every term of the equations counts.** Each of 57 changes that leave out or simplify one
-  term leaves an error of `5·10⁻⁷` to `3·10⁻²` in flat space at `ℓ_max = 24`, where that of the full equations is
+- **Every term of the equations counts.** Each of 74 changes that leave out or simplify one
+  term leaves an error of `5·10⁻⁷` to `0.5` in flat space at `ℓ_max = 24`, where that of the full equations is
   `6·10⁻⁹` in `W` and `1.4·10⁻⁹` in `H`. So does each misprint:
 
   | as printed | error of | flat space | spinning hole | bouncing hole |
