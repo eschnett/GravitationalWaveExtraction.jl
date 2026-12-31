@@ -216,9 +216,13 @@ end
             maximum(abs, modes - bondi_modes(a, f))
         end
     end
+    # The convergence is asked for down to rounding and no further: `R` is 12, and its error
+    # at `ℓ_max = 28` is three or four units in its last place, `7·10⁻¹⁵`, of which a factor
+    # cannot be asked. GitHub's x86-64 runner had four where the laptop has three.
+    rounding = 5e-14
     for f in FIELDS
         @test errs[2][f] < errs[1][f] / 500
-        @test errs[3][f] < errs[2][f] / 500
+        @test errs[3][f] < max(errs[2][f] / 500, rounding)
         @test errs[3][f] < (f === :Q ? 5e-12 : 2e-13)
     end
 end
