@@ -73,7 +73,7 @@ for r in $RADII; do
     [ -f CharacteristicExtractReduction.h5 ] || fail "CharacteristicExtract left no output"
 done
 
-echo "=== done; next, where Julia is, in the checkout of TreeWaveExtract:"
+echo "=== done; next, where Julia is, in the checkout of GravitationalWaveExtraction:"
 for r in $RADII; do
     echo "julia --project=test scripts/check_spectre_points.jl" \
         "$DATA/R$r/points_R$r.txt $((10#$r)) $POINTS_LMAX"

@@ -10,7 +10,7 @@
 # Bondi–Sachs data". It has not been run on a file of SpECTRE's.
 
 using HDF5
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 # SpECTRE's dataset => the field of `BondiWorldtube`.
 const SPECTRE_BONDI = ["R" => :R, "DuR" => :∂uR, "Beta" => :β, "Q" => :Q, "U" => :U,

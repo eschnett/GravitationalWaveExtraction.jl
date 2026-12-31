@@ -8,8 +8,8 @@ using Random
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: evaluate, gauss_legendre, mode_matrix, radius_in_name,
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: evaluate, gauss_legendre, mode_matrix, radius_in_name,
                        spectre_angles
 
 # The scripts define their functions and run only when they are the program.
@@ -263,7 +263,7 @@ end
                 eφ = SVector(-n[2] / s, n[1] / s, 0)
                 R * complex((dot(eθ, γ, eθ) - dot(eφ, γ, eφ)) / 2, -dot(eθ, γ, eφ))
             end
-            h20 = TreeWaveExtract.transform(sphere.grid, h, -2)[7]
+            h20 = GravitationalWaveExtraction.transform(sphere.grid, h, -2)[7]
             @test abs(h20 - Scripts.analytic_strain_20(1.0)) < bound * peak
         end
 

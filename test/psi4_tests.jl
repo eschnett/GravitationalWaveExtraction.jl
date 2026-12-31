@@ -10,8 +10,8 @@ using LinearAlgebra
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: curvature, radial_triad, transform
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: curvature, radial_triad, transform
 
 mode(modes, l, m) = modes[l^2 + l + m + 1]
 modes_except(modes, lms...) =

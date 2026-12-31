@@ -5,8 +5,8 @@ using AbstractSphericalHarmonics
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: evaluate, transform
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: evaluate, transform
 
 const R = 20.0
 const CENTER = (0.5, -0.25, 1.0)

@@ -1,7 +1,7 @@
 # The waveform's file, and the function that makes it from a worldtube file. `CODE.md`, "The
 # waveform file" and "How to extract a waveform".
 
-const WAVEFORM_FORMAT = "TreeWaveExtract waveform at scri+"
+const WAVEFORM_FORMAT = "GravitationalWaveExtraction waveform at scri+"
 const WAVEFORM_VERSION = 1
 
 # What a reader without this package needs to know, one string attribute each.
@@ -252,7 +252,7 @@ function extract_waveform(worldtube::AbstractString, output::AbstractString;
         "$worldtube has $(length(source.source)) samples, and the first step takes " *
         "$(2stride + 1)"))
     b = source[1]
-    l = TreeWaveExtract.lmax(b.sphere)
+    l = GravitationalWaveExtraction.lmax(b.sphere)
     cone = ismissing(filter) ? NullCone(l, nradial) : NullCone(l, nradial; filter)
     step = source[3].t - b.t
     row_step = Float64(something(cadence, step))

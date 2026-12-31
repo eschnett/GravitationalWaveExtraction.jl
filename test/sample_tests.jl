@@ -9,7 +9,7 @@ using LinearAlgebra: det, dot, norm
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 const Big4 = SVector{4,BigFloat}
 const FIRST_STEP = big"1e-20"       # error about 1e-40

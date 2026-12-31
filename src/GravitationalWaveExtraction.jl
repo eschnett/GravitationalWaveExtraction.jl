@@ -1,5 +1,5 @@
 """
-    TreeWaveExtract
+    GravitationalWaveExtraction
 
 Gravitational-wave extraction for TreeGeneralizedHarmonic:
 Cauchy-characteristic extraction from worldtube data, with `Ψ₄` at finite
@@ -15,7 +15,7 @@ the worldtube: [`bondi_worldtube`](@ref); the hypersurface equations on a null c
 worldtube file to a waveform file, with [`PartiallyFlatGauge`](@ref) and
 [`ScriObserver`](@ref) underneath.
 """
-module TreeWaveExtract
+module GravitationalWaveExtraction
 
 using AbstractSphericalHarmonics
 # Loaded for its extension of AbstractSphericalHarmonics: the transforms on an
@@ -63,4 +63,4 @@ include("flat_gauge.jl")
 include("scri.jl")
 include("waveform.jl")
 
-end # module TreeWaveExtract
+end # module GravitationalWaveExtraction

@@ -1,4 +1,4 @@
-name = "TreeWaveExtract"
+name = "GravitationalWaveExtraction"
 uuid = "e87c6e3f-e56c-496c-b0c6-449688c1f190"
 version = "0.1.0"
 authors = ["Erik Schnetter <schnetter@gmail.com>"]
@@ -15,7 +15,7 @@ StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 SpacetimeMetrics = "77e61b41-605e-43a6-b70f-04b7dcd1f572"
 
 [extensions]
-TreeWaveExtractSpacetimeMetricsExt = "SpacetimeMetrics"
+GravitationalWaveExtractionSpacetimeMetricsExt = "SpacetimeMetrics"
 
 [compat]
 AbstractSphericalHarmonics = "1.2"

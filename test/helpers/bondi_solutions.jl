@@ -16,7 +16,7 @@ using AbstractSphericalHarmonics: sYlm
 using LinearAlgebra: I, dot
 using SpacetimeMetrics: SpacetimeMetrics, AbstractMetric, KerrSchild
 using StaticArrays
-using TreeWaveExtract: dyad_vector
+using GravitationalWaveExtraction: dyad_vector
 
 ################################################################################
 # The linearised Bondi–Sachs solution

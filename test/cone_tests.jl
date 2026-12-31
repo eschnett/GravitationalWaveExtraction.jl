@@ -5,8 +5,8 @@ using AbstractSphericalHarmonics
 using LinearAlgebra
 using Random
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: RadialGrid, along_rays, angular_at_r, evaluate,
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: RadialGrid, along_rays, angular_at_r, evaluate,
                        integrate_conjugate, integrate_pole, integrate_ray, one_minus_y,
                        transform
 
@@ -160,7 +160,7 @@ end
     grid = cone.grid
     θφ = [ash_point_coord(grid, ij) for ij in CartesianIndices(size(cone)[1:2])]
     R = [4 + 0.3 * cos(θ) + 0.2 * sin(θ) * cos(φ) for (θ, φ) in θφ]
-    ϵ = TreeWaveExtract.eth(grid, R, 0) ./ R
+    ϵ = GravitationalWaveExtraction.eth(grid, R, 0) ./ R
     l = 3
     for s in -1:1, m in (-2, 1)
         x = [(1 - y) / 2R[ij] for ij in CartesianIndices(R), y in cone.radial.y]   # 1/r
@@ -170,7 +170,7 @@ end
         ðf, ð̄f = angular_at_r(cone, ϵ, f, s, :ð, :ð̄)
         @test largest(ðf, up * (@. (0.3 + x - 5x^3) * $(mode(s + 1)))) < 1e-12
         @test largest(ð̄f, down * (@. (0.3 + x - 5x^3) * $(mode(s - 1)))) < 1e-12
-        @test largest(TreeWaveExtract.angular_derivatives(cone, f, s, :ð)[1], ðf) > 1e-3
+        @test largest(GravitationalWaveExtraction.angular_derivatives(cone, f, s, :ð)[1], ðf) > 1e-3
         ð̄ðf, = angular_at_r(cone, ϵ, ðf, s + 1, :ð̄)
         @test largest(ð̄ðf, -(l - s) * (l + s + 1) * f) < 2e-11
     end

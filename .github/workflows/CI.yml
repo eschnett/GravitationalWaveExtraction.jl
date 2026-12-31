@@ -85,7 +85,7 @@ jobs:
           coverage: false
         env:
           JULIA_NUM_THREADS: 1
-          TREEWAVEEXTRACT_TEST_TIER: quick
+          GRAVITATIONALWAVEEXTRACTION_TEST_TIER: quick
 
   # Whether the scheduled run has anything to test: Monday's always, the
   # other days' only if `main` is not at the commit of the scheduled run
@@ -174,7 +174,7 @@ jobs:
           coverage: ${{ matrix.coverage == true }}
         env:
           JULIA_NUM_THREADS: ${{ matrix.threads }}
-          TREEWAVEEXTRACT_TEST_TIER: gate
+          GRAVITATIONALWAVEEXTRACTION_TEST_TIER: gate
           TREE_TEST_CORES: ${{ matrix.cores }}
       - uses: julia-actions/julia-processcoverage@v1
         if: matrix.coverage == true

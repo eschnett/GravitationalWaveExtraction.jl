@@ -7,7 +7,7 @@
 #SBATCH --time=0:30:00
 #SBATCH --job-name=spectre-cce
 #SBATCH --output=/mnt/beegfs/eschnetter/claude/treewaveextract-spectre/spectre-cce-%j.out
-# SpECTRE's CCE on the Teukolsky wave's worldtubes that TreeWaveExtract wrote, at
+# SpECTRE's CCE on the Teukolsky wave's worldtubes that GravitationalWaveExtraction wrote, at
 # R = 50 and 100, one after the other on one core: the job as it ran on Symmetry
 # (Perimeter Institute) on 2026-12-30, job 659767. A single small stand-alone test.
 #

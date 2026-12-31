@@ -10,8 +10,8 @@
 using LinearAlgebra
 using SpacetimeMetrics
 using StaticArrays
-using TreeWaveExtract
-using TreeWaveExtract: evaluate, integrate_conjugate, transform
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: evaluate, integrate_conjugate, transform
 
 include("../test/helpers/cone_volume.jl")
 

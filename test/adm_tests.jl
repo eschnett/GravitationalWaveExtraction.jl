@@ -5,7 +5,7 @@ using LinearAlgebra
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 # SpacetimeMetrics' `boost(m, v)` is the metric seen by an observer moving at `v`: the
 # hole moves at `−v`.

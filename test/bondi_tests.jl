@@ -7,8 +7,8 @@ using LinearAlgebra
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: bondi_point, dyad_vector, mode_matrix, null_metric, transform
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: bondi_point, dyad_vector, mode_matrix, null_metric, transform
 
 const FIELDS = keys(BONDI_QUANTITIES)
 const ORIGIN = SVector(0.0, 0.0, 0.0)
@@ -177,7 +177,7 @@ end
     s = sample(analytic_provider(MOVING_HOLE, 0.5), sphere, 0.5)
     ðR = direct(MOVING_HOLE, sphere, 0.5).ðR
     zs = null_metric.(s.jets, sphere.normals, dyad_vector.(sphere.normals), sphere.radius)
-    ð∂λR = TreeWaveExtract.eth(sphere.grid, getfield.(zs, :∂λR), 0)
+    ð∂λR = GravitationalWaveExtraction.eth(sphere.grid, getfield.(zs, :∂λR), 0)
     for ij in (CartesianIndex(3, 5), CartesianIndex(9, 20), CartesianIndex(17, 1))
         n = sphere.normals[ij]
         before = bondi_point(zs[ij], ðR[ij], ð∂λR[ij])
@@ -216,9 +216,13 @@ end
             maximum(abs, modes - bondi_modes(a, f))
         end
     end
+    # The convergence is asked for down to rounding and no further: `R` is 12, and its error
+    # at `ℓ_max = 28` is three or four units in its last place, `7·10⁻¹⁵`, of which a factor
+    # cannot be asked. GitHub's x86-64 runner had four where the laptop has three.
+    rounding = 5e-14
     for f in FIELDS
         @test errs[2][f] < errs[1][f] / 500
-        @test errs[3][f] < errs[2][f] / 500
+        @test errs[3][f] < max(errs[2][f] / 500, rounding)
         @test errs[3][f] < (f === :Q ? 5e-12 : 2e-13)
     end
 end

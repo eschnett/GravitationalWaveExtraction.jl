@@ -2,7 +2,7 @@
 
 using SpacetimeMetrics: KerrSchild, boost, rotate, translate
 using StaticArrays: SVector
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 isdefined(@__MODULE__, :OpaqueMetric) || include("opaque.jl")
 isdefined(@__MODULE__, :TeukolskyWave) || include("teukolsky.jl")

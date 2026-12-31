@@ -5,7 +5,7 @@ using Random
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 const LMAX = 5
 const FILE_SPHERE = ExtractionSphere((0.5, -0.25, 1.0), 20.0, LMAX)

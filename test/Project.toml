@@ -7,7 +7,7 @@ SpacetimeMetrics = "77e61b41-605e-43a6-b70f-04b7dcd1f572"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TreeAMR = "91bc416d-811c-44c1-9bc4-b9c8bbdbbd08"
-TreeWaveExtract = "e87c6e3f-e56c-496c-b0c6-449688c1f190"
+GravitationalWaveExtraction = "e87c6e3f-e56c-496c-b0c6-449688c1f190"
 
 # The package from this checkout, and SpacetimeMetrics from its GitHub `main`,
 # as TreeGeneralizedHarmonic's tests take it, so that
@@ -20,7 +20,7 @@ TreeWaveExtract = "e87c6e3f-e56c-496c-b0c6-449688c1f190"
 # which every release from 0.3.4 on ships. The package does not depend on it.
 [sources]
 SpacetimeMetrics = {rev = "main", url = "https://github.com/eschnett/SpacetimeMetrics.jl"}
-TreeWaveExtract = {path = ".."}
+GravitationalWaveExtraction = {path = ".."}
 
 [compat]
 AbstractSphericalHarmonics = "1.2"

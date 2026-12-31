@@ -194,9 +194,9 @@ function ScriObserver(ev::CharacteristicEvolution; lmax::Integer=8, step::Real,
                       sink=nothing, series::ScriSeries=ScriSeries(ev.u, step))
     0 < step < Inf || throw(ArgumentError(
         "the rows of a waveform are a positive time apart, got $step"))
-    2 ≤ lmax ≤ TreeWaveExtract.lmax(ev.cone) || throw(ArgumentError(
+    2 ≤ lmax ≤ GravitationalWaveExtraction.lmax(ev.cone) || throw(ArgumentError(
         "the waveform's modes go up to an lmax from 2 to the cone's, " *
-        "$(TreeWaveExtract.lmax(ev.cone)); got $lmax"))
+        "$(GravitationalWaveExtraction.lmax(ev.cone)); got $lmax"))
     return ScriObserver(ev.cone, Int(lmax), series, sink, Tuple{Float64,NamedTuple}[])
 end
 

@@ -31,7 +31,7 @@ The solver depends on this package, never the other way round.
 The tests run in tiers, each within a budget, by the rules of TreeAMR's
 [`TESTING.md`](https://github.com/eschnett/TreeAMR.jl/blob/main/TESTING.md), which hold for
 every Tree* repository; `CODE.md`, "Tests", says what is in which tier here. The tier variable
-is `TREEWAVEEXTRACT_TEST_TIER` (`quick` unless set; `gate`; `full` is the same set as `gate`). A
+is `GRAVITATIONALWAVEEXTRACTION_TEST_TIER` (`quick` unless set; `gate`; `full` is the same set as `gate`). A
 run sizes itself by its core budget (`TREE_TEST_CORES`, three unless set), never by the machine,
 and takes the machine-wide test lock, waiting for it while another run holds it. The layout over
 processes, the tiers and the lock are TreeAMR's shared test code, `test/shared/TreeTests.jl`,
@@ -55,7 +55,7 @@ julia --project=test test/runtests.jl conventions_tests
 ```
 
 ```bash
-TREEWAVEEXTRACT_TEST_TIER=gate julia --project=test test/runtests.jl scri_tests
+GRAVITATIONALWAVEEXTRACTION_TEST_TIER=gate julia --project=test test/runtests.jl scri_tests
 ```
 
 A new test file is `test/<name>_tests.jl` and one line in `TEST_FILES` in
@@ -209,9 +209,12 @@ julia --project=test --threads=6 scripts/check_scri.jl
 
 ## Repository facts
 
-- The remote is `git@github.com:eschnett/TreeWaveExtract.jl.git` (public, made
-  2026-12-30). A push is Erik's to allow, each time. `.github/workflows/CI.yml`
-  has not run, and `main` does not require the `gate` status yet.
+- The remote is `git@github.com:eschnett/GravitationalWaveExtraction.jl.git` (public; made
+  2026-12-30 as `TreeWaveExtract.jl`, the package's name until 2026-12-31). A push is
+  Erik's to allow, each time. `main` does not require the `gate` status yet.
+- **The package was `TreeWaveExtract`.** It depends on no Tree* package; only its tests
+  take TreeAMR, for the shared runner. The UUID is unchanged. Two paths on Symmetry keep
+  the old name (`scripts/spectre/symmetry_job.sh`).
 - `Manifest.toml` files are gitignored. `test/Project.toml` takes the package
   by path and SpacetimeMetrics from its GitHub `main`, through `[sources]`, and
   TreeAMR from General, for the shared test code alone.

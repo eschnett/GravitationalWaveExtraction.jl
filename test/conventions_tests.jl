@@ -5,7 +5,7 @@
 using AbstractSphericalHarmonics
 using LinearAlgebra: det
 using Test
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 # Derivatives by second-order central differences in BigFloat: with a step of
 # 1e-20 their error is about 1e-40, far below Float64's rounding.

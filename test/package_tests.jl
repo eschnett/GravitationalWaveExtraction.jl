@@ -6,12 +6,12 @@ using Random
 using SpacetimeMetrics: Minkowski, metric
 using StaticArrays
 using Test
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 @testset "The public names are the ones designed" begin
     # Guards against a helper becoming public interface before a step designs
     # it, and against an export of a name that does not exist.
-    public = [:TreeWaveExtract, :ExtractionSphere, :MetricJet1, :MetricJet2,
+    public = [:GravitationalWaveExtraction, :ExtractionSphere, :MetricJet1, :MetricJet2,
               :metric_time_derivative, :analytic_provider, :WorldtubeValues,
               :WorldtubeSample, :sample, :WORLDTUBE_QUANTITIES, :WorldtubeModes,
               :worldtube_modes, :WorldtubeFile, :WorldtubeSeries, :open_worldtube,
@@ -26,8 +26,8 @@ using TreeWaveExtract
               :PartiallyFlatGauge, :flatten_scri, :SCRI_QUANTITIES, :ScriObserver,
               :ScriWaveform, :waveform, :bianchi_residuals, :WaveformFile,
               :open_waveform, :read_waveform, :StridedSource, :extract_waveform]
-    @test issetequal(names(TreeWaveExtract), public)
-    @test all(name -> isdefined(TreeWaveExtract, name), public)
+    @test issetequal(names(GravitationalWaveExtraction), public)
+    @test all(name -> isdefined(GravitationalWaveExtraction, name), public)
 end
 
 @testset "Loading the package loads the EquiangularGrid backend" begin

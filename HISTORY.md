@@ -1,4 +1,4 @@
-# TreeWaveExtract — History
+# GravitationalWaveExtraction — History
 
 **Contents**
 
@@ -14,6 +14,7 @@
 - [Step 7 — Scri⁺: gauge, news, strain, Weyl scalars](#step-7--scri-gauge-news-strain-weyl-scalars)
 - [SpECTRE's reference run](#spectres-reference-run)
 - [Test tiers and CI](#test-tiers-and-ci)
+- [The rename to GravitationalWaveExtraction](#the-rename-to-gravitationalwaveextraction)
 
 ## Origin
 
@@ -399,3 +400,17 @@ longer include their helpers.
 **Weighed and dropped:** compiling the quick tier at `-O1` or `-O0`, as TreeGRRMHD does, which
 took `riemann_tests` from 162 to 117 and 106 s and `scri_tests` from 89 to 78 s, and is not
 needed; and a hint for the heap's size, which did not make the Riemann tensor's compilation small.
+
+## The rename to GravitationalWaveExtraction
+
+**2026-12-31.** Erik renamed the package from TreeWaveExtract: it depends on no Tree* package,
+and the prefix said it did. The name says what the package does and not how, since
+characteristic extraction is one of its three layers; it was free in the General registry.
+
+- The module, its extension on SpacetimeMetrics, the tier variable
+  (`GRAVITATIONALWAVEEXTRACTION_TEST_TIER`) and the format strings of the three kinds of file
+  changed with it. A file written under the old name is refused by its reader; there are none
+  but the reference run's.
+- The UUID is the same.
+- Every document has the new name, also where it tells what an earlier step did.
+- The tests still take TreeAMR, for the shared runner of its `TESTING.md`.

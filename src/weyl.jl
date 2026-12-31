@@ -174,7 +174,7 @@ modes: what lies above the sphere's `lmax` is aliased into all of them.
 record it.
 """
 function psi4_modes(s::WorldtubeSample; lmax::Integer=8, tetrad::Symbol=:coordinate)
-    L = TreeWaveExtract.lmax(s.sphere)
+    L = GravitationalWaveExtraction.lmax(s.sphere)
     2 ≤ lmax ≤ L || throw(ArgumentError(
         "the modes of Ψ₄ start at l = 2 and a sphere of lmax = $L has none above " *
         "that, so lmax = $lmax cannot be reported from it"))
