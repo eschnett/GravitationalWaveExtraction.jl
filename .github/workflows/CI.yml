@@ -1,27 +1,34 @@
 name: CI
 
-# Two runs, as in the sibling Tree* packages. A pull request and a push to
-# `main` run the suite on Linux with bounds checks forced, in one job of one
-# thread. The schedule runs it at one thread and at four, on macOS, and for
-# coverage: daily when `main` changed in the last day, and every Monday
+# The two GitHub runs of TreeAMR's TESTING.md, which holds the rules for
+# every Tree* repository. A pull request and a push to `main` run the
+# quick tier on Linux, bounds checks forced, in one job of at most ten
+# minutes: what GitHub adds to the laptop's run and the cluster's gate
+# is a clean environment resolved from the registry, and x86-64 Linux
+# under `--check-bounds=yes`. The schedule runs the gate tier: daily
+# when `main` changed since the last scheduled run, and every Monday
 # regardless, for what changes without a push here (the registry, and
-# SpacetimeMetrics' `main`). Markdown-only changes run nothing, since no test
-# reads them.
+# SpacetimeMetrics' `main`, which `test/Project.toml` takes through
+# `[sources]`). Coverage is the schedule's. There is no macOS job, by the
+# same rules: the laptop covers macOS. Markdown-only changes run nothing,
+# since no test reads them.
 on:
   push:
     branches: [main]
     paths-ignore: ["**.md"]
   pull_request:
     paths-ignore: ["**.md"]
-  # The Tree* repositories are staggered by 20 minutes so that their macOS
-  # cells do not queue behind each other; this one takes the slot after
-  # TreeMultiPatch's.
+  # The Tree* repositories are staggered by 20 minutes from 17:00 UTC;
+  # this one takes the slot after TreeBSSN's, the last. GitHub starts a
+  # scheduled run hours late, so the weekly run has a line of its own:
+  # the date on which it starts does not say whether it is Monday's.
   schedule:
-    - cron: "0 8 * * *"
+    - cron: "20 20 * * 0,2-6"
+    - cron: "20 20 * * 1"
   workflow_dispatch:
     inputs:
       run:
-        description: "Which run: quick (a pull request's), or scheduled"
+        description: "Which run: quick (a pull request's), or scheduled (the gate tier)"
         type: choice
         options: [quick, scheduled]
         default: quick
@@ -31,10 +38,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The quick tier: no file starts subprocesses, so it is one job, in
+  # three processes of one thread on the runner's four vCPUs. The runner
+  # sizes itself by its default budget of three cores, as on the laptop.
   quick:
     name: Quick
     if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run == 'quick')
     runs-on: ubuntu-latest
+    # One and a half times the budget of ten minutes (TESTING.md,
+    # "Budgets"): a job that needs more is over budget, and is brought
+    # back by moving tests to the gate tier.
     timeout-minutes: 15
     # Precompiled code is built for one fixed CPU, not the runner's own:
     # GitHub's runners have different x86 CPUs, and a cache built for
@@ -46,79 +59,114 @@ jobs:
       - uses: julia-actions/setup-julia@v3
         with:
           version: "1.13"
+      # Which CPU this runner has, so that a cache that was restored and
+      # then rebuilt anyway can be matched against the runner that saved
+      # it, and a slow run against its runner.
+      - name: Show the runner's CPU
+        run: lscpu | grep -E '^(Model name|Flags)' | cut -c1-200
       # The CPU target is part of the key: Julia does not refuse a cached
-      # file built for another target as long as this CPU can run it.
+      # file built for another target as long as this CPU can run it. One
+      # cache serves every job with the same Julia options, the scheduled
+      # run's too (`include-matrix: false`; the first job to finish saves
+      # it), so that the scheduled run's caches do not push out the ones
+      # pull requests restore from. The options in the name are those
+      # given to `julia-runtest` below. The action adds the run to the
+      # key, and restores the newest.
       - uses: julia-actions/cache@v3
         with:
-          cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }};cpu=${{ env.JULIA_CPU_TARGET }}
+          cache-name: julia-cache;cpu=${{ env.JULIA_CPU_TARGET }};bounds=yes;coverage=false
+          include-matrix: false
       - uses: julia-actions/julia-buildpkg@v1
+      # `check_bounds: yes` is the action's default, stated so that a
+      # change of default does not quietly drop the checks.
       - uses: julia-actions/julia-runtest@v1
         with:
           check_bounds: 'yes'
           coverage: false
         env:
           JULIA_NUM_THREADS: 1
+          TREEWAVEEXTRACT_TEST_TIER: quick
 
-  # Whether the scheduled run has anything to test: on a Monday always,
-  # on other days only if `main` got a commit in the last day (25 hours,
-  # for the schedule's jitter).
+  # Whether the scheduled run has anything to test: Monday's always, the
+  # other days' only if `main` is not at the commit of the scheduled run
+  # before it, which either tested that commit or found it tested. The
+  # commit's age would not do: GitHub's delay changes from day to day,
+  # by more than an hour, and a commit could fall between two runs. If
+  # GitHub does not answer, the run goes ahead.
   changed:
     name: Scheduled - anything new?
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run == 'scheduled')
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.check.outputs.run }}
+    permissions:
+      actions: read
     steps:
-      - uses: actions/checkout@v7
       - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEEKLY: ${{ endsWith(github.event.schedule, '* 1') }}
         run: |
-          if [ "${{ github.event_name }}" != schedule ] || [ "$(date -u +%u)" = 1 ] ||
-             [ -n "$(git log -1 --since='25 hours ago' --format=%h)" ]; then
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/CI.yml/runs?event=schedule&per_page=20"
+          last=$(gh api "$runs" --jq "[.workflow_runs[] | select(.id < $GITHUB_RUN_ID)][0].head_sha // empty") || last=
+          echo "This commit: $GITHUB_SHA; the last scheduled run's: ${last:-unknown}"
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$WEEKLY" = true ] ||
+             [ "$last" != "$GITHUB_SHA" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "No commit on main in the last day, and it is not Monday: nothing to run."
+            echo "main has not changed since the last scheduled run, and this is not Monday's: nothing to run."
           fi
 
+  # The gate tier on GitHub's runners: bounds checks forced on Linux at
+  # one thread and at four, and coverage. Every job is to end within an
+  # hour.
   scheduled:
-    name: Scheduled - ${{ matrix.os }} - ${{ matrix.threads }} thread(s)${{ matrix.coverage && ' - coverage' || '' }}
+    name: Scheduled - ${{ matrix.threads }} thread(s)${{ matrix.coverage && ' - coverage' || '' }}
     needs: changed
     if: needs.changed.outputs.run == 'true'
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    # One and a half times the budget of an hour.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            threads: 1
+          # Three processes of one thread on the runner's four vCPUs.
+          - threads: 1
+            cores: 3
             bounds: 'yes'
-          - os: ubuntu-latest
-            threads: 4
+          # Two processes of four threads: more threads than vCPUs, which
+          # a suite bound by compilation, serial in each process, bears.
+          # The transforms' lock (CODE.md, "Known limitations") is tested
+          # on threads here and in the gate only.
+          - threads: 4
+            cores: 8
             bounds: 'yes'
-          - os: macOS-latest
-            threads: 1
-            bounds: 'yes'
-          # Coverage on a Linux cell without forced bounds checks:
+          # Coverage on a cell without forced bounds checks:
           # `--code-coverage` together with `--check-bounds=yes`
           # miscompiles on GitHub's AVX-512 Zen 4/5 runners under Julia
           # 1.13 (TreeGeneralizedHarmonic's CI.yml has the probes).
-          - os: ubuntu-latest
-            threads: 1
+          - threads: 1
+            cores: 3
             bounds: 'auto'
             coverage: true
     env:
-      # One fixed CPU per OS, as in the quick job. The names are per
-      # architecture: `x86-64-v3` is an error on arm64.
-      JULIA_CPU_TARGET: ${{ matrix.os == 'ubuntu-latest' && 'x86-64-v3' || 'apple-m1' }}
+      # One fixed CPU, as in the quick job.
+      JULIA_CPU_TARGET: "x86-64-v3"
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
           version: "1.13"
+      - name: Show the runner's CPU
+        run: lscpu | grep -E '^(Model name|Flags)' | cut -c1-200
+      # One cache for the cells with the same Julia options, shared with
+      # the quick job.
       - uses: julia-actions/cache@v3
         with:
-          cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }};cpu=${{ env.JULIA_CPU_TARGET }}
+          cache-name: julia-cache;cpu=${{ env.JULIA_CPU_TARGET }};bounds=${{ matrix.bounds }};coverage=${{ matrix.coverage == true }}
+          include-matrix: false
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
         with:
@@ -126,6 +174,8 @@ jobs:
           coverage: ${{ matrix.coverage == true }}
         env:
           JULIA_NUM_THREADS: ${{ matrix.threads }}
+          TREEWAVEEXTRACT_TEST_TIER: gate
+          TREE_TEST_CORES: ${{ matrix.cores }}
       - uses: julia-actions/julia-processcoverage@v1
         if: matrix.coverage == true
       - uses: codecov/codecov-action@v7
