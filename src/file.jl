@@ -1,6 +1,6 @@
 # The worldtube file. `CODE.md`, "The worldtube file", has the layout.
 
-const FILE_FORMAT = "TreeWaveExtract worldtube modes"
+const FILE_FORMAT = "GravitationalWaveExtraction worldtube modes"
 const FILE_VERSION = 1
 
 # What a reader without this package needs to know, one string attribute each.

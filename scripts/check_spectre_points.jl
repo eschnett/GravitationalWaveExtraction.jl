@@ -7,7 +7,7 @@
 
 using LinearAlgebra
 using StaticArrays
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 # The largest distance between a point of the file and ours in the same place.
 function check_points(path, radius, lmax)

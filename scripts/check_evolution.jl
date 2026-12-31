@@ -11,8 +11,8 @@ using LinearAlgebra
 using Printf
 using SpacetimeMetrics
 using StaticArrays
-using TreeWaveExtract
-using TreeWaveExtract: evaluate, transform
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: evaluate, transform
 
 include("../test/helpers/evolution_cases.jl")
 
@@ -135,7 +135,7 @@ end
 # The matrix of J ↦ H for each l about a hole at rest, from J of one radial point at a
 # time in the modes (l, 0). The equations are linear at this amplitude, and real.
 function linear_operators(cone; R, M=1.0, amplitude=1e-7)
-    l, n = TreeWaveExtract.lmax(cone), size(cone)[3]
+    l, n = GravitationalWaveExtraction.lmax(cone), size(cone)[3]
     points = size(cone)[1:2]
     none = zeros(ComplexF64, points)
     kw = (; R=fill(R, points), ∂uR=zeros(points), β=zeros(points), Q=none, U=none,
@@ -218,9 +218,9 @@ function transient()
         for t in (0, 1, 10, 50, 100, 200, 400)
             evolve!(ev; until=u0 + t)
             J = ev.state.J - exact_J(case, ev.u, cone)
-            H = TreeWaveExtract.solved!(ev).fields.H
+            H = GravitationalWaveExtraction.solved!(ev).fields.H
             # The filter removes the last one, so this is the one before it.
-            coefficient = TreeWaveExtract.along_rays(cone.radial.modal, H)[:, :, n - 1]
+            coefficient = GravitationalWaveExtraction.along_rays(cone.radial.modal, H)[:, :, n - 1]
             @printf("  %-9s n = %d  %4d   %.1e   %.1e   %.1e\n", name, n, t, largest(J),
                     largest(scri(J)), largest(coefficient))
         end

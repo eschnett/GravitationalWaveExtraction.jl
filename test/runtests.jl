@@ -1,6 +1,6 @@
 # The test suite (TreeAMR's TESTING.md has the rules; "Tests" in CODE.md
 # what is in which tier). With no arguments it runs the files of this
-# run's tier, `TREEWAVEEXTRACT_TEST_TIER` (`quick` unless set; `gate`,
+# run's tier, `GRAVITATIONALWAVEEXTRACTION_TEST_TIER` (`quick` unless set; `gate`,
 # `full`), split over as many processes as the core budget allows,
 # `TREE_TEST_CORES` (3 unless set), holding the machine-wide test lock.
 # With test file names as arguments it runs those, in this process:
@@ -20,7 +20,7 @@ import TreeAMR
 include(joinpath(pkgdir(TreeAMR), "test", "shared", "TreeTests.jl"))
 using .TreeTests
 
-const TIER = set_tier!("TreeWaveExtract")
+const TIER = set_tier!("GravitationalWaveExtraction")
 include("test_groups.jl")
 
 const VERBOSE = get(ENV, "TREE_TEST_VERBOSE", "") == "1"
@@ -41,7 +41,7 @@ if isempty(ARGS)
           "of $(PLAN.threads) thread(s), on a budget of $(PLAN.budget) cores"
     try
         with_test_lock() do
-            @testset "TreeWaveExtract.jl" begin
+            @testset "GravitationalWaveExtraction.jl" begin
                 @testset "Every test file is in a tier" begin
                     # A file that `TEST_FILES` does not name runs in no
                     # tier, and nothing else would notice.
@@ -54,7 +54,7 @@ if isempty(ARGS)
     finally
         report_left_out(; files=left_out_files(TEST_FILES))
         println("\nAt most $NPROCESSES test process(es) at a time.")
-        report_outcome("TreeWaveExtract", PASSED[], time() - START)
+        report_outcome("GravitationalWaveExtraction", PASSED[], time() - START)
     end
 else
     foreach(f -> include(joinpath(@__DIR__, f)), TEST_HELPERS)
@@ -65,7 +65,7 @@ else
 
     try
         with_test_lock() do
-            @testset verbose = VERBOSE "TreeWaveExtract.jl" begin
+            @testset verbose = VERBOSE "GravitationalWaveExtraction.jl" begin
                 for file in SELECTED
                     timed(file) do
                         @testset verbose = VERBOSE "$file" begin
@@ -79,6 +79,6 @@ else
     finally
         report_times()
         report_left_out()
-        report_outcome("TreeWaveExtract", PASSED[], time() - START)
+        report_outcome("GravitationalWaveExtraction", PASSED[], time() - START)
     end
 end

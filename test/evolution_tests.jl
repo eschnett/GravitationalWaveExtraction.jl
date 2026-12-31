@@ -5,8 +5,8 @@ using HDF5
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: ConeGauge, filter_angles, one_minus_y
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: ConeGauge, filter_angles, one_minus_y
 
 coneJ(ev) = ev.state.J
 
@@ -115,7 +115,7 @@ end
     source = worldtube_source(BOUNCING, cone, 7.0, 8.0, 1.0)
     b = source[1]
     J = inverse_cubic(cone, b)
-    ∂J = TreeWaveExtract.∂y(cone, J)
+    ∂J = GravitationalWaveExtraction.∂y(cone, J)
     @test largest(b.J) > 1e-4
     @test largest(J[:, :, 1] - b.J) < 1e-17
     @test largest(∂J[:, :, 1] - b.R .* b.∂rJ / 2) < 1e-15
@@ -174,9 +174,9 @@ end
 struct Corotating <: ConeGauge
     ω::Float64
 end
-TreeWaveExtract.initial_extra(::Corotating, cone, b, J) =
+GravitationalWaveExtraction.initial_extra(::Corotating, cone, b, J) =
     (; angle=zeros(size(b.R)), clock=zeros(ComplexF64, 1), time=fill(b.t, size(b.R)))
-function TreeWaveExtract.outer_boundary!(g::Corotating, cone, b, extra, s)
+function GravitationalWaveExtraction.outer_boundary!(g::Corotating, cone, b, extra, s)
     s.U .-= [im * g.ω * hypot(n[1], n[2]) for n in b.sphere.normals]
     ∂extra = (; angle=fill(g.ω, size(b.R)), clock=[cis(b.t)],
               time=exp.(2 .* s.β[:, :, end]))
@@ -187,7 +187,7 @@ end
 struct BadGauge <: ConeGauge
     extra::NamedTuple
 end
-TreeWaveExtract.initial_extra(g::BadGauge, cone, b, J) = g.extra
+GravitationalWaveExtraction.initial_extra(g::BadGauge, cone, b, J) = g.extra
 
 @testset "A gauge changes U between the stages and evolves quantities of its own" begin
     # Guards the hooks step 7 is built on: the change of U has to reach W and H and the

@@ -8,8 +8,8 @@ using LinearAlgebra
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: FlatBoundary, ScriCut, ScriSeries, SpinHarmonics, as_array, dyad_vector,
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: FlatBoundary, ScriCut, ScriSeries, SpinHarmonics, as_array, dyad_vector,
                        grid_directions, interpolate_modes, lagrange, mode_matrix, next_row!,
                        outer_data
 
@@ -125,7 +125,7 @@ end
         k = findfirst(==(5.0), w.t)
         ψ0, ψ1, ψ2 = [evaluate(grid, w[q][:, k], s) for (q, s) in
                       ((:psi0, 2), (:psi1, 1), (:psi2, 0))]
-        X = TreeWaveExtract.eth(grid, ev.state.time, 0)
+        X = GravitationalWaveExtraction.eth(grid, ev.state.time, 0)
         @test largest(@. 3 / 4 * X^2 * ψ2^2) > 0.04
         largest(@. ψ0 * ψ2 - 2 / 3 * ψ1^2)
     end

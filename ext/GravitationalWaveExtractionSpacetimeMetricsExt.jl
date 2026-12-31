@@ -1,12 +1,12 @@
 # Analytic providers: any metric of SpacetimeMetrics, with its derivatives by
 # that package's automatic differentiation.
 
-module TreeWaveExtractSpacetimeMetricsExt
+module GravitationalWaveExtractionSpacetimeMetricsExt
 
 using SpacetimeMetrics: AbstractMetric, dmetric, ddmetric
 using StaticArrays
-using TreeWaveExtract
-import TreeWaveExtract: analytic_provider
+using GravitationalWaveExtraction
+import GravitationalWaveExtraction: analytic_provider
 
 struct AnalyticProvider{O,M<:AbstractMetric}
     metric::M
@@ -36,4 +36,4 @@ function jet(p::AnalyticProvider{2}, x)
                       ddg[:, :, SPACE, 1])
 end
 
-end # module TreeWaveExtractSpacetimeMetricsExt
+end # module GravitationalWaveExtractionSpacetimeMetricsExt

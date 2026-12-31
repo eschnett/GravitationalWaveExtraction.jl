@@ -10,8 +10,8 @@ using LinearAlgebra
 using Printf
 using SpacetimeMetrics
 using StaticArrays
-using TreeWaveExtract
-using TreeWaveExtract: FlatBoundary, as_array, boundary_J, dyad_vector, grid_directions,
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: FlatBoundary, as_array, boundary_J, dyad_vector, grid_directions,
                        outer_data, solve_state
 
 include("../test/helpers/scri_cases.jl")
@@ -152,7 +152,7 @@ function identities()
         flat = flatten_scri(cone, exact_J(volume, cone))
         ev = CharacteristicEvolution(cone, worldtube_source(WAVY, cone, 0.7, 1.7, 0.5);
                                      J=flat.J, gauge=PartiallyFlatGauge(flat.directions))
-        cut = TreeWaveExtract.ScriCut(cone, TreeWaveExtract.solved!(ev))
+        cut = GravitationalWaveExtraction.ScriCut(cone, GravitationalWaveExtraction.solved!(ev))
         J1 = conj(cut.strain)                   # ů is still constant
         low(f) = largest(transform(cone.grid, f, 2)[1:81])
         @printf("  %4d  %2d   %.1e  %.1e  %.1e\n", l, n, largest(J1), low(cut.psi0),
@@ -166,7 +166,7 @@ function linear_operator(cone, b, l; ε=1e-5)
     (; grid) = cone
     gauge = PartiallyFlatGauge()
     function harmonic(s)
-        f = zeros(ComplexF64, (TreeWaveExtract.lmax(cone) + 1)^2)
+        f = zeros(ComplexF64, (GravitationalWaveExtraction.lmax(cone) + 1)^2)
         f[l^2 + l + 1] = 1
         return evaluate(grid, f, s)
     end
@@ -245,7 +245,7 @@ function cost()
         o = ScriObserver(ev; step=0.5)
         evolve!(ev; steps=8, observer=o)
         step = minimum(@elapsed(evolve!(ev; steps=1)) for _ in 1:20)
-        cut = minimum(@elapsed(TreeWaveExtract.ScriCut(cone, ev.solved)) for _ in 1:20)
+        cut = minimum(@elapsed(GravitationalWaveExtraction.ScriCut(cone, ev.solved)) for _ in 1:20)
         rows = minimum(@elapsed(evolve!(ev; steps=1, observer=o)) for _ in 1:4)
         @printf("  %4d %3d   %.0f ms    %.1f ms   (with a row %.0f ms)\n", l, n, 1e3step, 1e3cut,
                 1e3rows)

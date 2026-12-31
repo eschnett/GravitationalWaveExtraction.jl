@@ -8,7 +8,7 @@
 # assumes of SpECTRE's output is in `CODE.md`, "SpECTRE's waveform".
 
 using HDF5
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 const SPECTRE_NAMES = (strain="Strain", news="News", psi4="Psi4", psi3="Psi3", psi2="Psi2",
                        psi1="Psi1", psi0="Psi0")
@@ -28,7 +28,7 @@ end
 # The rows of `w` at the time `t`, by the polynomial through the six around it.
 function at_time(w, name, t)
     k = clamp(searchsortedlast(w.t, t) - 2, 1, length(w) - 5)
-    value, _ = TreeWaveExtract.lagrange(ntuple(i -> w.t[k + i - 1], 6), t)
+    value, _ = GravitationalWaveExtraction.lagrange(ntuple(i -> w.t[k + i - 1], 6), t)
     return sum(value[i] * w[name][:, k + i - 1] for i in 1:6)
 end
 

@@ -4,8 +4,8 @@ using AbstractSphericalHarmonics: EquiangularGrid
 using LinearAlgebra: normalize
 using SpacetimeMetrics: KerrSchild, Minkowski, translate
 using StaticArrays
-using TreeWaveExtract
-using TreeWaveExtract: evaluate, transform
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: evaluate, transform
 
 isdefined(@__MODULE__, :Moving) || include("evolution_cases.jl")
 isdefined(@__MODULE__, :TeukolskyWave) || include("teukolsky.jl")
@@ -18,8 +18,8 @@ waveform: `(; w, ev)`. `J` on the first cone is the cubic ansatz, or the one giv
 `flatten` is in the worldtube's own coordinates.
 """
 function extract(metric, sphere, u0, u1, h; J=nothing, flatten=false, n=12, step=h,
-                 lmax=TreeWaveExtract.lmax(sphere))
-    cone = NullCone(TreeWaveExtract.lmax(sphere), n)
+                 lmax=GravitationalWaveExtraction.lmax(sphere))
+    cone = NullCone(GravitationalWaveExtraction.lmax(sphere), n)
     gauge = PartiallyFlatGauge()
     if flatten
         flat = flatten_scri(cone, J)
@@ -98,10 +98,10 @@ worldtube of flat space it is a solution until what comes in from it reaches the
 has no `z²`, and is nearly zero, as `(1 + y)^k`, at the worldtube.
 """
 function pulse(cone, a; k=8)
-    f = zeros(ComplexF64, (TreeWaveExtract.lmax(cone) + 1)^2)
+    f = zeros(ComplexF64, (GravitationalWaveExtraction.lmax(cone) + 1)^2)
     f[9], f[14], f[6] = 1, 0.7im, 0.4                   # (2, 2), (3, 1), (2, −1)
     Y = evaluate(cone.grid, f, 2)
-    z = TreeWaveExtract.one_minus_y(cone)
+    z = GravitationalWaveExtraction.one_minus_y(cone)
     return @. a * Y * z * (1 - z / 2)^k * (1 + k / 2 * z)
 end
 

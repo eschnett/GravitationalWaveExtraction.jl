@@ -11,8 +11,8 @@ using LinearAlgebra
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: curvature, evaluate, radial_triad
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: curvature, evaluate, radial_triad
 
 # The null vectors `k` and `m̄` as spacetime vectors.
 function null_vectors(m, x, n; tetrad=:coordinate)

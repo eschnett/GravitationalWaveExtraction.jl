@@ -11,17 +11,17 @@
 # The budget is ten minutes of run time; the job asks for twenty, since a
 # short job is backfilled sooner. Each run sizes itself by its
 # `TREE_TEST_CORES`, and the two together stay below the 64 cores of
-# Symmetry's nodes, the smallest here. TreeWaveExtract has no MPI and no
+# Symmetry's nodes, the smallest here. GravitationalWaveExtraction has no MPI and no
 # device code, so there is no third run and no `jobs/gate-gpu.toml`.
 name = "gate"
-description = "TreeWaveExtract's gate tier: bounds-checked at one thread, and on threads"
+description = "GravitationalWaveExtraction's gate tier: bounds-checked at one thread, and on threads"
 env = "test"
 mode = "parallel"
 
 # Every testset's time is printed, which says what to move when a run goes
 # over its budget.
 [vars]
-TREEWAVEEXTRACT_TEST_TIER = "gate"
+GRAVITATIONALWAVEEXTRACTION_TEST_TIER = "gate"
 TREE_TEST_VERBOSE = "1"
 
 [site.symmetry]                     # one AMD node, 64 cores
@@ -61,4 +61,4 @@ vars = { TREE_TEST_CORES = "40" }
 # One line a run, for `ci/gate.sh`: the run's last line says whether it
 # passed and how long it took.
 [after]
-cmd = "for d in $SIMLAUNCH_JOBDIRS; do echo \"gate $(basename \"$(dirname \"$d\")\"): $(grep -h '^TreeWaveExtract tests, ' \"$d\"/output.log | tail -1)\"; done"
+cmd = "for d in $SIMLAUNCH_JOBDIRS; do echo \"gate $(basename \"$(dirname \"$d\")\"): $(grep -h '^GravitationalWaveExtraction tests, ' \"$d\"/output.log | tail -1)\"; done"

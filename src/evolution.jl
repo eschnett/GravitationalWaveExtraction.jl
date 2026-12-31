@@ -41,7 +41,7 @@ function FileSource(path::AbstractString; lmax::Union{Nothing,Integer}=nothing,
                     block::Integer=16)
     block ≥ 1 || throw(ArgumentError("a block has at least one row, got $block"))
     empty = read_worldtube(path; rows=1:0)
-    l = something(lmax, TreeWaveExtract.lmax(empty.sphere))
+    l = something(lmax, GravitationalWaveExtraction.lmax(empty.sphere))
     return FileSource(path, l, block, empty, 1)
 end
 
@@ -288,7 +288,7 @@ end
 ################################################################################
 # The checkpoint
 
-const CHECKPOINT_FORMAT = "TreeWaveExtract characteristic state"
+const CHECKPOINT_FORMAT = "GravitationalWaveExtraction characteristic state"
 const CHECKPOINT_VERSION = 1
 
 """

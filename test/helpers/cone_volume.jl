@@ -12,7 +12,7 @@ using AbstractSphericalHarmonics
 using LinearAlgebra: SymTridiagonal, dot, eigvals
 using SpacetimeMetrics: SpacetimeMetrics, AbstractMetric, Minkowski, dmetric, metric
 using StaticArrays
-using TreeWaveExtract: TreeWaveExtract, evaluate, transform
+using GravitationalWaveExtraction: GravitationalWaveExtraction, evaluate, transform
 
 isdefined(@__MODULE__, :MappedMetric) || include("bondi_solutions.jl")
 
@@ -123,7 +123,7 @@ function cone_volume(m, surface, u, lmax; nrays=16, h=0.1)
     ∂u(f) = sum(c * (f(u + j * h) - f(u - j * h)) for (j, c) in enumerate(STENCIL)) / h
     # `q^A ∂_A` of a Cartesian vector.
     function ð(v)
-        parts = [TreeWaveExtract.eth(grid, getindex.(v, a), 0) for a in 1:4]
+        parts = [GravitationalWaveExtraction.eth(grid, getindex.(v, a), 0) for a in 1:4]
         return [SVector{4}(ntuple(a -> parts[a][ij], 4)) for ij in CartesianIndices(v)]
     end
     s, w = radau_points(nrays)
@@ -169,7 +169,7 @@ function cone_volume(m, surface, u, lmax; nrays=16, h=0.1)
     ∂s(f) = reshape(reshape(f, :, nrays) * transpose(D), size(f))
     ρ = @. r * x1 / 2a
     rλ = @. $(∂s(ρ)) * x1 + ρ
-    ðr = stack(k -> TreeWaveExtract.eth(grid, r[:, :, k], 0), 1:nrays)
+    ðr = stack(k -> GravitationalWaveExtraction.eth(grid, r[:, :, k], 0), 1:nrays)
 
     # The metric in (u, r, x^A), with dλ = (dr − r_u du − r_A dx^A)/r_λ.
     β = @. -log(rλ) / 2

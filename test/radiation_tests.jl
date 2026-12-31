@@ -6,8 +6,8 @@ using LinearAlgebra
 using Random
 using StaticArrays
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: evaluate, transform
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: evaluate, transform
 
 const LRAD = 5
 rad_index(l, m) = l^2 + l + m + 1

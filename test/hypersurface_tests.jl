@@ -6,11 +6,11 @@ using LinearAlgebra
 using SpacetimeMetrics
 using StaticArrays
 using Test
-using TreeWaveExtract
-using TreeWaveExtract: one_minus_y
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: one_minus_y
 
 const UNIT = SVector(0.0, 0.0, 0.0)
-directions(cone) = ExtractionSphere(UNIT, 1.0, TreeWaveExtract.lmax(cone)).normals
+directions(cone) = ExtractionSphere(UNIT, 1.0, GravitationalWaveExtraction.lmax(cone)).normals
 
 # A closed form on the cone of a worldtube of Bondi radius `R` that moves with `∂uR`, as
 # the reference of `at_y`. `H` at fixed `y` is `Hr + r (∂_uR/R) ∂_rJ`.
@@ -183,7 +183,7 @@ end
     data = exact_on_cone(LinearizedBondi(; amplitude=1e-2, ν=0.8), 0.3, cone, SHAPE, MOTION)
     s = solve(cone, data)
     last(f) = f[:, :, end:end]
-    ð(f, s, which...) = TreeWaveExtract.angular_derivatives(cone, last(f), s, which...)
+    ð(f, s, which...) = GravitationalWaveExtraction.angular_derivatives(cone, last(f), s, which...)
     @test all(f -> all(isfinite, getfield(s, f)), fieldnames(ConeFields))
     ðβ, = ð(s.β, 0, :ð)
     ðU, ð̄U = ð(s.U, 1, :ð, :ð̄)

@@ -1,8 +1,8 @@
-# TreeWaveExtract.jl
+# GravitationalWaveExtraction.jl
 
-[![CI](https://github.com/eschnett/TreeWaveExtract.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/eschnett/TreeWaveExtract.jl/actions/workflows/CI.yml)
+[![CI](https://github.com/eschnett/GravitationalWaveExtraction.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/eschnett/GravitationalWaveExtraction.jl/actions/workflows/CI.yml)
 
-`TreeWaveExtract` extracts gravitational waves from a numerical-relativity
+`GravitationalWaveExtraction` extracts gravitational waves from a numerical-relativity
 simulation, written as a companion to
 [TreeGeneralizedHarmonic](https://github.com/eschnett/TreeGeneralizedHarmonic.jl).
 Its waveform comes from **Cauchy-characteristic extraction**: metric data on a
@@ -40,7 +40,7 @@ It can also write its worldtube data in the format of
 From a worldtube file to the modes of the strain, the news and `Ψ₄ … Ψ₀`:
 
 ```julia
-using TreeWaveExtract
+using GravitationalWaveExtraction
 extract_waveform("WorldtubeR0100.h5", "WaveformR0100.h5")
 w = read_waveform("WaveformR0100.h5")
 w.t, w[:strain, 2, 2]

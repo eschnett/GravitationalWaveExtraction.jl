@@ -8,7 +8,7 @@
 # prints how far the rows are from the Bianchi identities. `CODE.md`, "How to extract a
 # waveform".
 
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 function parse_options(args)
     pairs = map(args) do arg

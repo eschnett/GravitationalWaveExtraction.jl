@@ -1,4 +1,4 @@
-# TreeWaveExtract — Design
+# GravitationalWaveExtraction — Design
 
 **Status.** Steps 0 to 7 of `PLAN.md`: the conventions, [the worldtube
 data](#the-worldtube-data) and [`Ψ₄` at finite radius](#ψ₄-at-finite-radius),
@@ -409,7 +409,7 @@ with `Π_ab = √γ n^μ ∂_μ g_ab`, `n^μ = (1, −β^i)/α`, the pointwise
 `analytic_provider(m, t; order = 1)` is the provider of any SpacetimeMetrics
 `AbstractMetric` at time `t`, of the first kind or, with `order = 2`, of the
 second, with that package's automatic derivatives (`dmetric`, `ddmetric`). It
-is in a package extension, `ext/TreeWaveExtractSpacetimeMetricsExt.jl`, so that
+is in a package extension, `ext/GravitationalWaveExtractionSpacetimeMetricsExt.jl`, so that
 tests and scripts have it by loading SpacetimeMetrics, which stays a weak
 dependency **(proposed)**.
 
@@ -1407,7 +1407,7 @@ and `extra` a `NamedTuple` of arrays that the gauge evolves with `J`, by the sam
 - **`s` is the first half's solution** on the cone, with `J, ∂J` (`∂_y J`)`, K, β, ∂β, Q, U` and
   `R, ϵ`. `outer_boundary!` may take a function of the angles off `s.U`, in place, and the
   equations for `W` and `H` then have the new `U`.
-- **They are not exported.** A gauge adds methods to `TreeWaveExtract.initial_extra` and so on.
+- **They are not exported.** A gauge adds methods to `GravitationalWaveExtraction.initial_extra` and so on.
 - **`extra` is not filtered** and may have arrays of any shape, `Float64` or `ComplexF64`.
 - **An observer,** `observer(c::SolvedCone)`, gets every cone once: the first one and that after
   each completed step. `c` has `u`, all the `ConeFields`, `R` and `∂uR` as the gauge has them,

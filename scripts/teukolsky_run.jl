@@ -4,7 +4,7 @@
 
 using SpacetimeMetrics
 using StaticArrays
-using TreeWaveExtract
+using GravitationalWaveExtraction
 
 include("../test/helpers/teukolsky.jl")
 

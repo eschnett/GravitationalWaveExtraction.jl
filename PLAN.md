@@ -1,12 +1,16 @@
-# TreeWaveExtract implementation plan
+# GravitationalWaveExtraction implementation plan
 
-TreeWaveExtract extracts gravitational waves from a run of
+GravitationalWaveExtraction extracts gravitational waves from a run of
 TreeGeneralizedHarmonic. Its production waveform comes from
 **Cauchy-characteristic extraction (CCE)**: metric data on a worldtube sphere
 in the Cauchy run are evolved along outgoing null cones to future null
 infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
+
+**The package was called TreeWaveExtract until 2026-12-31** (Erik): it
+depends on no Tree* package. Where this file says what a step did, the name
+is the new one throughout.
 
 **Steps 0 to 8 are done** (2026-12-30), SpECTRE's rows of steps 3, 4 and 7 included,
 and with them milestones W1 to W5; step 8 is on a branch of
@@ -620,7 +624,9 @@ needed no change.**)**
 - **An extraction may shorten the time step:** a chunk's steps are a
   multiple of its samples.
 - **The solver takes this package from GitHub,** `main` of
-  `eschnett/TreeWaveExtract.jl`, through `[sources]`.
+  `eschnett/GravitationalWaveExtraction.jl`, through `[sources]`. Its branch
+  was written against the package's old name, `TreeWaveExtract`, and has to
+  follow the rename.
 - **Before that branch lands:** it has two small conflicts with its
   `origin/main`, which changed the ball's right-hand side since; the
   numbers above are from the older kernel. The whole ball, a hole, a

@@ -4,8 +4,8 @@
 using Random: Xoshiro
 using SpacetimeMetrics: KerrSchild, translate
 using StaticArrays
-using TreeWaveExtract
-using TreeWaveExtract: BondiWorldtube, ConeGauge, WorldtubeSource
+using GravitationalWaveExtraction
+using GravitationalWaveExtraction: BondiWorldtube, ConeGauge, WorldtubeSource
 
 isdefined(@__MODULE__, :cone_volume) || include("cone_volume.jl")
 
@@ -37,7 +37,7 @@ const ORBITING =
 """
 exact_volume(c::Moving, u; lmax=24) =
     cone_volume(c.metric, coordinate_sphere(tube(c, lmax)), u, lmax)
-exact_J(volume, cone) = at_y(volume, cone.radial.y, TreeWaveExtract.lmax(cone)).J
+exact_J(volume, cone) = at_y(volume, cone.radial.y, GravitationalWaveExtraction.lmax(cone)).J
 exact_J(c::Moving, u, cone; lmax=24) = exact_J(exact_volume(c, u; lmax), cone)
 
 # The worldtube of `metric` from `u0` to `u1` for Runge–Kutta steps of `h`.
@@ -46,7 +46,7 @@ function worldtube_source(metric, sphere, u0, u1, h)
     return ProviderSource(t -> analytic_provider(metric, t), sphere, times)
 end
 worldtube_source(c::Moving, cone::NullCone, u0, u1, h) =
-    worldtube_source(c.metric, tube(c, TreeWaveExtract.lmax(cone)), u0, u1, h)
+    worldtube_source(c.metric, tube(c, GravitationalWaveExtraction.lmax(cone)), u0, u1, h)
 
 """
     NoisySource(source, ε)
@@ -76,4 +76,4 @@ end
 The worldtube's gauge without the step that sets `J` at `y = −1` to the worldtube's.
 """
 struct Unpinned <: ConeGauge end
-TreeWaveExtract.boundary_J(::Unpinned, cone, b, extra) = nothing
+GravitationalWaveExtraction.boundary_J(::Unpinned, cone, b, extra) = nothing
