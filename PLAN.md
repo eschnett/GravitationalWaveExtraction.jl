@@ -8,16 +8,16 @@ infinity, where the strain, the news and the Weyl scalars are read off. `Ψ₄`
 on the same spheres, at finite radius, is the first milestone and stays as a
 cross-check.
 
-**Steps 0 to 7 are done** (2026-12-30), SpECTRE's rows of steps 3, 4 and 7 included,
-and with them milestones W1 to W4: the scaffolding and `CODE.md`
+**Steps 0 to 8 are done** (2026-12-30), SpECTRE's rows of steps 3, 4 and 7 included,
+and with them milestones W1 to W5; step 8 is on a branch of
+TreeGeneralizedHarmonic that is not merged there: the scaffolding and `CODE.md`
 with the conventions and the checked literature; the spheres, the provider,
 the worldtube samples, their modes and the files; `Ψ₄` at finite radius with the ADM integrals and the radiated quantities;
 the writer and the scripts for SpECTRE's CCE, which has read our files
 and agrees; the Bondi–Sachs data on the worldtube with the analytic
 worldtubes; the null cone's grid with the hierarchy of hypersurface
 equations; the evolution from cone to cone; and the partially flat gauge
-with the waveform at scri⁺. Step 8, in TreeGeneralizedHarmonic, is next and
-is not started. The design lives in
+with the waveform at scri⁺. Step 9 is next and is not started. The design lives in
 `CODE.md` from here on. **Erik accepted the plan's open items on 2026-12-30** ([what Erik
 decided](#what-erik-decided), at the end); every other choice below is
 **(proposed)**.
@@ -125,7 +125,7 @@ solver's and runs where the solver runs.
   gauge solutions give zero news at truncation. *(Done 2026-12-30.)*
 - **W5 — CCE on an evolved wave.** Step 8. *Accept:* the Teukolsky wave
   evolved on the ball gives its analytic strain at scri⁺, at the solver's
-  order, from two worldtube radii.
+  order, from two worldtube radii. *(Done 2026-12-30, on the solver's branch.)*
 - **W6 — A binary's waveform.** After TreeGeneralizedHarmonic's G7 and G8.
 
 ## Ground rules
@@ -583,6 +583,48 @@ TreeGeneralizedHarmonic](#what-this-asks-of-treegeneralizedharmonic).
 - **The worldtube's cost** against a right-hand side, and the file's size
   per `M`.
 - **MPI:** the same file at one and three ranks.
+
+**(Done 2026-12-30, on TreeGeneralizedHarmonic's branch
+`eschnett-claude/step-B6-wave-extract`, three commits, not merged and not
+pushed.** It is that package's step B6, as an adapter: `src/extraction.jl`,
+`evolve!(; extract)`, `test/extraction_tests.jl`, `test/extraction_runs.jl`.
+The numbers are that package's `CODE.md`, "The waveform". This package
+needed no change.**)**
+
+- **The strain converges at the solver's order.** The Teukolsky wave of
+  width 2 on the ball's octant, worldtubes at `R = 10` and `14`, samples
+  every `1/16`, to `t = 22`; the `(2, 0)` mode's largest error over its peak:
+
+  | `N` | from `R = 10` | from `R = 14` |
+  |---|---|---|
+  | 8 | 5.1e-3 | 7.7e-3 |
+  | 12 | 9.1e-4 (order 4.24) | 1.4e-3 (4.27) |
+  | 16 | 2.8e-4 (4.15) | 4.1e-4 (4.19) |
+
+  The reviewer ran the `N = 8` row again from the published package and got
+  the same digits.
+- **Finite-radius `Ψ₄`** is off CCE's by `12 %` at `R = 10` and `8.5 %` at
+  `14`; extrapolated in `1/R` from the two, by `7·10⁻³`, which the exact
+  wave's own extrapolation also has: the `1/R²` term.
+- **Samples every `1/8` are too few for `Ψ₄`:** its order falls to 3 at
+  `N = 16`, from the characteristic step's own error. The strain keeps its
+  order.
+- **Two spheres every `M/8` cost `1–3 %`** of the run's right-hand sides,
+  nearly all of it the ghost fill. A file grows by `0.5 MB` a unit of time
+  at `ℓ_max = 8`.
+- **MPI:** the files are bit for bit the serial run's at 1, 2 and 3
+  ranks, through a stop and a restart.
+- **Nothing was missing upstream.** TreeAMR's `interpolate` has second
+  derivatives through the atlas, so both kinds of provider work on the
+  brick and on the ball.
+- **An extraction may shorten the time step:** a chunk's steps are a
+  multiple of its samples.
+- **The solver takes this package from GitHub,** `main` of
+  `eschnett/TreeWaveExtract.jl`, through `[sources]`.
+- **Before that branch lands:** it has two small conflicts with its
+  `origin/main`, which changed the ball's right-hand side since; the
+  numbers above are from the older kernel. The whole ball, a hole, a
+  moving hole and a binary were not run with an extraction.
 
 ## Step 9 — Post-processing
 
