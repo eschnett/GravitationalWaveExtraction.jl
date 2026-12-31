@@ -42,20 +42,24 @@ end
     # vanishes by symmetry.
     t = 1.75
     s = second_kind(KERR, ExtractionSphere((0.5, -0.25, 1.0), 10.0, 6), t)
-    err, size, scale, slice, vacuum = zeros(5)
+    err, size, scale, slice, bend, vacuum = zeros(6)
     for (jet, x, n) in zip(s.jets, s.sphere.points, s.sphere.normals)
         p = SVector(t, x...)
         full, _, riemann = by_riemann(KERR, p, n)
         err = max(err, abs(psi4(jet, n) - full))
         size, scale = max(size, abs(full)), max(scale, riemann)
         c = curvature(jet)
-        slice = max(slice, maximum(abs, c.K - ExtrinsicCurvature(KERR, p)))
+        K = ExtrinsicCurvature(KERR, p)
+        slice, bend = max(slice, maximum(abs, c.K - K)), max(bend, maximum(abs, K))
         vacuum = max(vacuum, abs(dot(c.γu, c.E)), abs(dot(c.γu, c.B)))
     end
-    @info "Ψ₄ of boosted Kerr" err size scale slice vacuum
+    @info "Ψ₄ of boosted Kerr" err size scale slice bend vacuum
     @test size > 1e-4                   # it is not a comparison of zeros
     @test err < 1e-15 * scale
-    @test slice < 1e-17
+    # To rounding of the extrinsic curvature's own size, as the other bounds here are of
+    # theirs: `1e-17` outright held on arm64 (`2e-18`) and not on x86-64, where the first
+    # gate on a cluster had `3.8e-17`.
+    @test slice < 1e-14 * bend
     @test vacuum < 1e-14 * scale        # E and B are traceless in vacuum
 end
 

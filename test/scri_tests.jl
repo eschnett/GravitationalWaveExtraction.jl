@@ -119,8 +119,12 @@ end
     # Guards the rotation of the tetrad to the cuts of constant inertial time, X² above all,
     # whose coefficient the papers misprint: with it Ψ₀Ψ₂ would be off ⅔Ψ₁² by ¾X²Ψ₂². In
     # the hole's own frame Ψ₂ is alone.
+    #
+    # With `reset = :point`, whose error this ratio is of: with the default it is 80 times
+    # smaller at the first step and at the floor of the grid at the second, 2.9e-5 and 1.2e-5.
+    # The next testset but one has the default.
     errs = map((0.5, 0.25)) do h
-        (; w, ev) = extract_exact(ORBITING, ORBITING_START, 0.0, 12.0, (10, 8, h))
+        (; w, ev) = extract_exact(ORBITING, ORBITING_START, 0.0, 12.0, (10, 8, h); reset=:point)
         (; grid) = ev.cone
         k = findfirst(==(5.0), w.t)
         ψ0, ψ1, ψ2 = [evaluate(grid, w[q][:, k], s) for (q, s) in
@@ -131,6 +135,47 @@ end
     end
     @info "Ψ₀Ψ₂ − ⅔Ψ₁² at steps of 1/2 and 1/4" errs
     @test errs[1] > 10errs[2] && errs[2] < 5e-3
+end
+
+@testset "With the linear reset Ψ₁ and Ψ₀ from a distant worldtube are the wave's" begin
+    # Guards `reset = :linear`. Set at its point alone, `J` at the worldtube leaves a kink of
+    # the step's error, whose third derivative at scri⁺, times R³, is many times Ψ₀ and grows
+    # with the radial points. The closed forms are of first order in the amplitude, and the first
+    # cone is flat, five widths before the pulse.
+    m = TeukolskyWave(; amplitude=1e-4, width=4.0)
+    R = 50.0
+    errs(n, reset) = begin
+        (; w) = extract(m, ExtractionSphere((0, 0, 0), R, 6), R - 20, R + 20, 0.5; n, reset)
+        map((:psi1 => teukolsky_psi1, :psi0 => teukolsky_psi0, :strain => teukolsky_strain,
+             :news => (m, u) -> teukolsky_strain(m, u, 1))) do (q, f)
+            exact = f.(Ref(m), w.t .- R)
+            largest(w[q][7, :] - exact) / largest(exact)
+        end
+    end
+    linear, point = [map(n -> errs(n, reset), (8, 12)) for reset in (:linear, :point)]
+    @info "Ψ₁, Ψ₀, the strain and the news with 8 and 12 points" linear point
+    for e in linear
+        @test e[1] < 1e-3 && e[2] < 2e-3 && e[3] < 1e-5 && e[4] < 1e-5
+    end
+    @test point[1][2] > 1 && point[2][2] > 5point[1][2]
+    # Nothing that was good before is worse.
+    for (a, b) in zip(linear, point), q in (3, 4)
+        @test a[q] < 1.1b[q]
+    end
+end
+
+@testset "With the linear reset a hole is of type D at coarse steps" begin
+    # Guards the reset where the worldtube's J is not small, not axisymmetric and in angles
+    # that turn, by the relation of the testset above.
+    errs = map((:linear, :point)) do reset
+        (; w, ev) = extract_exact(ORBITING, ORBITING_START, 0.0, 9.0, (10, 12, 0.5); reset)
+        k = findfirst(==(5.0), w.t)
+        ψ0, ψ1, ψ2 = [evaluate(ev.cone.grid, w[q][:, k], s) for (q, s) in
+                      ((:psi0, 2), (:psi1, 1), (:psi2, 0))]
+        largest(@. ψ0 * ψ2 - 2 / 3 * ψ1^2) / largest(@. 2 / 3 * ψ1^2)
+    end
+    @info "Ψ₀Ψ₂ − ⅔Ψ₁² over ⅔Ψ₁², linear and at the point" errs
+    @test errs[1] < 1e-4 && errs[2] > 50errs[1]
 end
 
 @testset "A rotation, a gauge wave and a hole at rest make nothing" begin
@@ -191,8 +236,11 @@ end
     @info "strain, news, Ψ₄, other modes" R Tuple(big)[1:4] Tuple(small)[1:4] Tuple(fine)[1:4]
     @test big.others / small.others ≈ 10 rtol = 0.1
     @test fine.strain < 2e-6 && fine.news < 2e-6 && fine.psi4 < 2e-5
-    coarse = teukolsky_errors(; a=1e-4, R, h=0.1, n=8)
-    @test 10 < coarse.strain / fine.strain < 25
+    # The order of the step with `reset = :point`. With the default the strain's error is ten
+    # times smaller at these steps and near the floor, 7.4e-7 and 3.8e-7 at R = 10.
+    let (coarse, fine) = [teukolsky_errors(; a=1e-4, R, h, n=8, reset=:point) for h in (0.1, 0.05)]
+        @test 10 < coarse.strain / fine.strain < 25
+    end
 end
 
 @testset "The Bianchi identities hold on a strong wave and converge" begin
@@ -275,6 +323,20 @@ same_waveform(a, b) = a.t == b.t && all(a[q] == b[q] for q in keys(SCRI_QUANTITI
         @test same_waveform(read_waveform(again), w)
         @test extract_waveform(growing, again; options...).steps == 0
         @test same_waveform(read_waveform(again), w)
+
+        # A checkpoint from before there was a choice of the reset goes on with the old one.
+        old = joinpath(dir, "old.h5")
+        extract_waveform(growing, old; options..., until=4.0, reset=:point)
+        h5open(old * ".checkpoint", "r+") do h5
+            delete_attribute(h5, "reset")
+            delete_attribute(h5["scri"], "reset")
+        end
+        @test_throws "reset" extract_waveform(growing, old; options..., reset=:linear)
+        extract_waveform(growing, old; options...)
+        point = joinpath(dir, "point.h5")
+        extract_waveform(growing, point; options..., reset=:point)
+        @test same_waveform(read_waveform(old), read_waveform(point))
+        @test !same_waveform(read_waveform(old), w)
 
         # What it does not continue.
         @test_throws "nradial" extract_waveform(growing, again; options..., nradial=8)

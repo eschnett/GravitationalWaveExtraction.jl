@@ -94,7 +94,8 @@ its methods are
   cone: `s.J`, `s.∂J` (`∂_y J`), `s.K`, `s.β`, `s.Q`, `s.U`, and the matrix `s.R`. `s.U` may
   be changed in place by a function of the angles, and nothing else of `s` may be changed;
 - `boundary_J(g, cone, b, extra) -> J`, the worldtube's own `J`, to which `J` at `y = −1`
-  is set after each step, or `nothing` to leave what `H` has made of it;
+  is set after each step, in the way the evolution's `reset` says, or `nothing` to leave
+  what `H` has made of it;
 - `keeps_ends(g) -> Bool`, whether the filter leaves `H` at both ends of the cone.
 
 Each has a method for any `ConeGauge` that passes the worldtube's own values on and has
@@ -165,7 +166,8 @@ function inverse_cubic(cone::NullCone, b::BondiWorldtube)
 end
 
 """
-    CharacteristicEvolution(cone, source; J, first = 1, gauge = WorldtubeGauge())
+    CharacteristicEvolution(cone, source; J, first = 1, gauge = WorldtubeGauge(),
+                            reset = :linear)
 
 The state of an evolution along the null cones from a worldtube: `J` on the cone at the
 retarded time `u`, that of the sample `n` of the [`WorldtubeSource`](@ref) `source`, and
@@ -173,11 +175,21 @@ what the [`ConeGauge`](@ref) evolves besides, together the `NamedTuple` `state`.
 at the sample `first`, from `J`, an array over the cone, or by default from
 [`inverse_cubic`](@ref), in either case without the angular modes that the cone's filter
 drops. [`evolve!`](@ref) advances it, and [`save_checkpoint`](@ref) writes it to a file.
+
+`reset` is how `J` at `y = −1` is set to the worldtube's after each step. What it is off by is
+the step's error there, and
+
+- `:linear` adds the difference times `(1 − y)/2` along the whole ray, which has no higher
+  derivative, and leaves `J` at scri⁺ as it is;
+- `:point` changes the value at that point alone, as this package did at first. The polynomial
+  along the ray then has a kink of that size at its end, whose third derivative at scri⁺ is in
+  `Ψ₀` and spoils it from a distant worldtube.
 """
 mutable struct CharacteristicEvolution{G<:ConeGauge,S<:WorldtubeSource,N<:NamedTuple}
     const cone::NullCone
     const source::S
     const gauge::G
+    const reset::Symbol
     n::Int
     u::Float64
     state::N                                # J and the gauge's own
@@ -186,7 +198,9 @@ mutable struct CharacteristicEvolution{G<:ConeGauge,S<:WorldtubeSource,N<:NamedT
 end
 
 function CharacteristicEvolution(cone::NullCone, source::WorldtubeSource; J=nothing,
-                                 first::Integer=1, gauge::ConeGauge=WorldtubeGauge())
+                                 first::Integer=1, gauge::ConeGauge=WorldtubeGauge(),
+                                 reset::Symbol=:linear)
+    check_reset(reset)
     1 ≤ first ≤ length(source) || throw(ArgumentError(
         "the first cone is at sample $first of the worldtube, which has $(length(source))"))
     b = source[first]
@@ -202,9 +216,12 @@ function CharacteristicEvolution(cone::NullCone, source::WorldtubeSource; J=noth
     all(x -> x isa Array{<:Union{Float64,ComplexF64}}, values(extra)) ||
         throw(ArgumentError(
             "what the gauge $gauge evolves has to be arrays of Float64 or ComplexF64"))
-    return CharacteristicEvolution(cone, source, gauge, Int(first), b.t, (; J=J0, extra...),
-                                   false, nothing)
+    return CharacteristicEvolution(cone, source, gauge, reset, Int(first), b.t,
+                                   (; J=J0, extra...), false, nothing)
 end
+
+check_reset(reset) = reset in (:point, :linear) || throw(ArgumentError(
+    "J at the worldtube is reset at the `:point` or along the ray, `:linear`; got `:$reset`"))
 
 Base.show(io::IO, ev::CharacteristicEvolution) =
     print(io, "CharacteristicEvolution(", ev.cone, ", ", ev.gauge, "; n = ", ev.n,
@@ -276,13 +293,22 @@ function step!(ev, until)
         "unstable, and a step of $h is probably too long for lmax = $(lmax(cone)) and " *
         "$(length(cone.radial)) radial points")
     J = boundary_J(gauge, cone, b2, Base.tail(new))
-    J === nothing || (new.J[:, :, 1] = filter_angles(cone, J, 2))
+    J === nothing || reset_boundary!(new.J, cone, filter_angles(cone, J, 2), ev.reset)
     ev.state = new
     ev.n += 2
     ev.u = b2.t
     ev.observed = false
     ev.solved = solve_state(cone, gauge, b2, new)
     return true
+end
+
+# Set `J` at `y = −1` to `J1`; see `CharacteristicEvolution`.
+function reset_boundary!(J, cone, J1, reset)
+    if reset === :linear
+        J .+= (J1 .- J[:, :, 1]) .* one_minus_y(cone) ./ 2
+    end
+    J[:, :, 1] = J1                         # with `:linear` it is that but for rounding
+    return J
 end
 
 ################################################################################
@@ -316,6 +342,7 @@ function save_checkpoint(path::AbstractString, ev::CharacteristicEvolution; also
         a["nradial"] = length(ev.cone.radial)
         a["filter"] = φ === nothing ? Float64[] : [φ.lmax, φ.α, φ.halfpower]
         a["gauge"] = string(nameof(typeof(ev.gauge)))
+        a["reset"] = String(ev.reset)
         a["state"] = collect(String.(keys(ev.state)))
         for (name, x) in pairs(ev.state)
             h5[String(name)] = x
@@ -326,13 +353,18 @@ function save_checkpoint(path::AbstractString, ev::CharacteristicEvolution; also
     return nothing
 end
 
+# From the attributes of a checkpoint. Before there was a choice it was `:point`.
+checkpoint_reset(a) = haskey(a, "reset") ? Symbol(read(a["reset"])) : :point
+
 """
     load_checkpoint(path, source; gauge = WorldtubeGauge()) -> CharacteristicEvolution
 
 The evolution that [`save_checkpoint`](@ref) wrote to `path`, to be continued by
 [`evolve!`](@ref) with a `source` that has the same samples up to there and may have more.
 It continues to the bit as the one that was saved would have. The `gauge` has to be given
-again, since the file has its name and what it evolves, not the gauge itself.
+again, since the file has its name and what it evolves, not the gauge itself. The `reset` is the
+file's. One without it was written when there was only `:point`, and goes on with that: resuming an
+old run keeps its old behaviour, `Ψ₀` included, and does not take the new default.
 """
 function load_checkpoint(path::AbstractString, source::WorldtubeSource;
                          gauge::ConeGauge=WorldtubeGauge())
@@ -362,7 +394,9 @@ function load_checkpoint(path::AbstractString, source::WorldtubeSource;
         cone = NullCone(read(a["lmax"]), read(a["nradial"]); filter)
         names = Tuple(Symbol.(read(a["state"])))
         state = NamedTuple{names}(map(q -> read(h5[String(q)]), names))
-        return CharacteristicEvolution(cone, source, gauge, n, u, state,
+        reset = checkpoint_reset(a)
+        check_reset(reset)
+        return CharacteristicEvolution(cone, source, gauge, reset, n, u, state,
                                        read(a["observed"]) == 1, nothing)
     end
 end

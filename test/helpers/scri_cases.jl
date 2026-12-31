@@ -11,21 +11,23 @@ isdefined(@__MODULE__, :Moving) || include("evolution_cases.jl")
 isdefined(@__MODULE__, :TeukolskyWave) || include("teukolsky.jl")
 
 """
-    extract(metric, sphere, u0, u1, h; J, flatten = false, n = 12, step = h, lmax, filter)
+    extract(metric, sphere, u0, u1, h; J, flatten = false, n = 12, step = h, lmax,
+            reset = :linear)
 
 The evolution of the worldtube `sphere` of `metric` in the partially flat gauge and its
 waveform: `(; w, ev)`. `J` on the first cone is the cubic ansatz, or the one given, which with
 `flatten` is in the worldtube's own coordinates.
 """
 function extract(metric, sphere, u0, u1, h; J=nothing, flatten=false, n=12, step=h,
-                 lmax=GravitationalWaveExtraction.lmax(sphere))
+                 lmax=GravitationalWaveExtraction.lmax(sphere), reset=:linear)
     cone = NullCone(GravitationalWaveExtraction.lmax(sphere), n)
     gauge = PartiallyFlatGauge()
     if flatten
         flat = flatten_scri(cone, J)
         J, gauge = flat.J, PartiallyFlatGauge(flat.directions)
     end
-    ev = CharacteristicEvolution(cone, worldtube_source(metric, sphere, u0, u1, h); J, gauge)
+    ev = CharacteristicEvolution(cone, worldtube_source(metric, sphere, u0, u1, h); J, gauge,
+                                 reset)
     o = ScriObserver(ev; lmax, step)
     evolve!(ev; observer=o)
     return (; w=waveform(o), ev)
@@ -68,17 +70,23 @@ end
 teukolsky_strain(m, u, k=0) =
     3 / 4 * sqrt(32π / 15) * teukolsky_derivatives(m, float(u), Val(8))[5 + k]
 
+# The `(2, 0)` modes of its `Ψ₁` and `Ψ₀` at scri⁺, to first order: the identities
+# `Ψ₃ = ½ ðN` and `∂Ψ_k = −½ ðΨ_{k+1}` from the strain down (`CODE.md`, "The identities among
+# the outputs"), `ð` on `ℓ = 2` being the factors `2, √6, √6, 2` for `s = −2 … 1`.
+teukolsky_psi1(m, u) = 3 / 2 * teukolsky_strain(m, u, -1)
+teukolsky_psi0(m, u) = -3 / 2 * teukolsky_strain(m, u, -2)
+
 """
-    teukolsky_errors(; a, R, h, n = 12, l = 8, from = -6, to = 8)
+    teukolsky_errors(; a, R, h, n = 12, l = 8, from = -6, to = 8, reset = :linear)
 
 The Teukolsky wave of width 1 from a worldtube of radius `R`, from `R + from` to `R + to`: the
 largest errors of the strain (less its first value), the news and `Ψ₄` in the `(2, 0)` mode,
 each over the largest value of the exact one, and the largest other mode of the strain over
 that of `(2, 0)`.
 """
-function teukolsky_errors(; a, R, h, n=12, l=8, from=-6.0, to=8.0)
+function teukolsky_errors(; a, R, h, n=12, l=8, from=-6.0, to=8.0, reset=:linear)
     m = TeukolskyWave(; amplitude=a, width=1.0)
-    (; w) = extract(m, ExtractionSphere((0, 0, 0), R, l), R + from, R + to, h; n)
+    (; w) = extract(m, ExtractionSphere((0, 0, 0), R, l), R + from, R + to, h; n, reset)
     size(f) = maximum(abs, f)
     exact(k) = [teukolsky_strain(m, t - R, k) for t in w.t]
     s = w[:strain, 2, 0] - exact(0)

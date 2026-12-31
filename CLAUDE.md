@@ -183,9 +183,12 @@ julia --project=test --threads=6 scripts/check_scri.jl
 - **Take the `H` equation from `CODE.md`,** "The hierarchy": Moxon et al. (2020), Eqs. (66c) and
   (67), have three misprints in it. A change to any hypersurface equation has to pass
   `hypersurface_tests`' flat-space case; the bouncing hole does not see every term.
-- **`J` at `y = −1` is set to the worldtube's after each step.** A gauge that changes `J` there has
-  to define `boundary_J` along with `inner_boundary` and `outer_boundary!` (`CODE.md`, "What a
-  gauge can change").
+- **`J` at `y = −1` is set to the worldtube's after each step,** with the correction spread along the
+  ray, `reset = :linear`. Never change `J` at one radial point alone: the kink is multiplied by `R³`
+  and a third derivative in `Ψ₀` (`CODE.md`, "The reset and `Ψ₀`"). An old checkpoint goes on with
+  `:point`, which does that. A gauge that changes
+  `J` there has to define `boundary_J` along with `inner_boundary` and `outer_boundary!`
+  (`CODE.md`, "What a gauge can change").
 - **`a` and `b` of the partially flat gauge are not spin-weighted fields:** never transform them, only
   products in which the dyad at the other point cancels.
 - **Do not filter the map `directions`.** Its generator is filtered, as a field of spin 1 (`CODE.md`,
