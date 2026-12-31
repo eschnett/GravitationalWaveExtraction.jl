@@ -212,6 +212,10 @@ julia --project=test --threads=6 scripts/check_scri.jl
 - The remote is `git@github.com:eschnett/GravitationalWaveExtraction.jl.git` (public; made
   2026-12-30 as `TreeWaveExtract.jl`, the package's name until 2026-12-31). A push is
   Erik's to allow, each time. `main` does not require the `gate` status yet.
+- **Coverage** is the scheduled run's: one Linux cell without bounds checks, uploaded to
+  Codecov with the repository secret `CODECOV_TOKEN`, which is Erik's to set. Without it the
+  upload fails and the run stays green. `codecov.yml` turns off Codecov's comments on pull
+  requests, as in the siblings.
 - **The package was `TreeWaveExtract`.** It depends on no Tree* package; only its tests
   take TreeAMR, for the shared runner. The UUID is unchanged. Two paths on Symmetry keep
   the old name (`scripts/spectre/symmetry_job.sh`).
