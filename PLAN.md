@@ -13,8 +13,8 @@ depends on no Tree* package. Where this file says what a step did, the name
 is the new one throughout.
 
 **Steps 0 to 8 are done** (2026-12-30), SpECTRE's rows of steps 3, 4 and 7 included,
-and with them milestones W1 to W5; step 8 is on a branch of
-TreeGeneralizedHarmonic that is not merged there: the scaffolding and `CODE.md`
+and with them milestones W1 to W5; step 8 is in TreeGeneralizedHarmonic,
+merged there on 2026-12-31: the scaffolding and `CODE.md`
 with the conventions and the checked literature; the spheres, the provider,
 the worldtube samples, their modes and the files; `Ψ₄` at finite radius with the ADM integrals and the radiated quantities;
 the writer and the scripts for SpECTRE's CCE, which has read our files
@@ -588,9 +588,8 @@ TreeGeneralizedHarmonic](#what-this-asks-of-treegeneralizedharmonic).
   per `M`.
 - **MPI:** the same file at one and three ranks.
 
-**(Done 2026-12-30, on TreeGeneralizedHarmonic's branch
-`eschnett-claude/step-B6-wave-extract`, three commits, not merged and not
-pushed.** It is that package's step B6, as an adapter: `src/extraction.jl`,
+**(Done 2026-12-30, and merged into TreeGeneralizedHarmonic on 2026-12-31
+as its pull request 66, after its gate passed on Symmetry.** It is that package's step B6, as an adapter: `src/extraction.jl`,
 `evolve!(; extract)`, `test/extraction_tests.jl`, `test/extraction_runs.jl`.
 The numbers are that package's `CODE.md`, "The waveform". This package
 needed no change.**)**
@@ -624,13 +623,12 @@ needed no change.**)**
 - **An extraction may shorten the time step:** a chunk's steps are a
   multiple of its samples.
 - **The solver takes this package from GitHub,** `main` of
-  `eschnett/GravitationalWaveExtraction.jl`, through `[sources]`. Its branch
-  was written against the package's old name, `TreeWaveExtract`, and has to
-  follow the rename.
-- **Before that branch lands:** it has two small conflicts with its
-  `origin/main`, which changed the ball's right-hand side since; the
-  numbers above are from the older kernel. The whole ball, a hole, a
-  moving hole and a binary were not run with an extraction.
+  `eschnett/GravitationalWaveExtraction.jl`, through `[sources]`, under
+  the new name.
+- **The `N = 12` and `16` rows are from before the merge with the solver's
+  `main`,** which made the ball's right-hand side faster; the `N = 8` row,
+  run again after it, has the same digits. The whole ball, a hole, a moving
+  hole and a binary were not run with an extraction.
 
 ## Step 9 — Post-processing
 
