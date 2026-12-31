@@ -105,7 +105,7 @@ julia --project=test --threads=6 scripts/check_scri.jl
 ## Rules and sharp edges
 
 - **Work on a branch** `claude/step-N-<slug>`. No merge into `main`, no push,
-  no remote, unless Erik asks. No AI attribution in commits or files.
+  unless Erik asks. No AI attribution in commits or files.
 - **A step** implements, measures, records: measured numbers go into the
   commit body and `CODE.md`. A decision `PLAN.md` leaves open is marked
   **(proposed)** in `CODE.md` and recorded in `HISTORY.md`.
@@ -163,7 +163,9 @@ julia --project=test --threads=6 scripts/check_scri.jl
 
 ## Repository facts
 
-- No remote yet. `.github/workflows/CI.yml` is there for when there is one.
+- The remote is `git@github.com:eschnett/TreeWaveExtract.jl.git` (public, made
+  2026-12-30). A push is Erik's to allow, each time. `.github/workflows/CI.yml`
+  has not run.
 - `Manifest.toml` files are gitignored. `test/Project.toml` takes the package
   by path and SpacetimeMetrics from its GitHub `main`, through `[sources]`.
   The sibling checkouts under `~/src/jl` are not what the tests see; do not
