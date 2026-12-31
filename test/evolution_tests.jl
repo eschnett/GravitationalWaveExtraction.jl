@@ -8,12 +8,7 @@ using Test
 using TreeWaveExtract
 using TreeWaveExtract: ConeGauge, filter_angles, one_minus_y
 
-include("helpers/evolution_cases.jl")
-
-largest(f) = maximum(abs, f)
 coneJ(ev) = ev.state.J
-same_bits(a, b) =
-    size(a) == size(b) && reinterpret(UInt64, vec(a)) == reinterpret(UInt64, vec(b))
 
 # From the exact J at `u0` to `u1`: the largest error of J in the volume.
 function evolution_error(case, first, last, u0, u1, (lmax, n, h))
@@ -25,10 +20,15 @@ function evolution_error(case, first, last, u0, u1, (lmax, n, h))
     return largest(coneJ(ev) - exact_J(last, cone))
 end
 
-@testset "An exact nonlinear evolution is followed through the volume: $(c.name)" for c in [
+# The quick tier has the one with the larger J.
+const NONLINEAR_EVOLUTIONS = [
     (; name="flat space on the cones of a wavy surface", case=WAVY, u0=0.7, u1=4.7,
-     J=0.25, h=0.25, floor=1e-6),
-    (; name="the bouncing hole", case=BOUNCING, u0=5.0, u1=15.0, J=7e-4, h=0.25, floor=2e-9)]
+     J=0.25, h=0.25, floor=1e-6, tier=:quick),
+    (; name="the bouncing hole", case=BOUNCING, u0=5.0, u1=15.0, J=7e-4, h=0.25,
+     floor=2e-9, tier=:gate)]
+
+@tier_each c.tier @testset "An exact nonlinear evolution is followed: $(c.name)" for
+        c in NONLINEAR_EVOLUTIONS
     # Guards what no linear test sees: that H is ∂_uJ at fixed y on a worldtube that moves,
     # that every stage has the worldtube of its own time, and that the hierarchy and the
     # step fit together. The reference is the null rays at each time and no field equation.
@@ -123,25 +123,25 @@ end
     @test coneJ(CharacteristicEvolution(cone, source)) == filter_angles(cone, J, 2)
 end
 
-@testset "The moving holes stay stable, and J stays on the worldtube" begin
+@tier_each tier @testset "The $name hole stays stable, and J stays on the worldtube" for
+        (name, case, period, k, tier) in (("bouncing", BOUNCING, 20.0, 20, :quick),
+                                          ("orbiting", ORBITING, 20π, 40, :gate))
     # Guards against the onset of an instability: without the filter the bouncing hole's
     # error grows from one period to the next. `scripts/check_evolution.jl long` goes on to
     # 1000 M. J at y = −1 is the worldtube's, less what the filter drops.
-    for (case, period, k) in ((BOUNCING, 20.0, 20), (ORBITING, 20π, 40))
-        cone = NullCone(8, 8)
-        source = worldtube_source(case, cone, 0.0, 5period, period / k)
-        ev = CharacteristicEvolution(cone, source; J=exact_J(case, 0.0, cone; lmax=12))
-        exact = exact_J(case, 0.0, cone; lmax=12)
-        errs = map(1:5) do k
-            evolve!(ev; until=k * period)
-            largest(coneJ(ev) - exact)              # periodic
-        end
-        @info "the error after each period" period Tuple(errs)
-        @test errs[1] < 2e-5
-        @test errs[5] < 1.5errs[1]
-        J = filter_angles(cone, source[ev.n].J, 2)
-        @test coneJ(ev)[:, :, 1] == J
+    cone = NullCone(8, 8)
+    source = worldtube_source(case, cone, 0.0, 5period, period / k)
+    ev = CharacteristicEvolution(cone, source; J=exact_J(case, 0.0, cone; lmax=12))
+    exact = exact_J(case, 0.0, cone; lmax=12)
+    errs = map(1:5) do k
+        evolve!(ev; until=k * period)
+        largest(coneJ(ev) - exact)              # periodic
     end
+    @info "the error after each period" period Tuple(errs)
+    @test errs[1] < 2e-5
+    @test errs[5] < 1.5errs[1]
+    J = filter_angles(cone, source[ev.n].J, 2)
+    @test coneJ(ev)[:, :, 1] == J
 end
 
 @testset "Noise on the worldtube does not grow" begin

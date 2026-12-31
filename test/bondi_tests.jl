@@ -10,11 +10,6 @@ using Test
 using TreeWaveExtract
 using TreeWaveExtract: bondi_point, dyad_vector, mode_matrix, null_metric, transform
 
-isdefined(@__MODULE__, :OpaqueMetric) || include("helpers/opaque.jl")
-isdefined(@__MODULE__, :TeukolskyWave) || include("helpers/teukolsky.jl")
-include("helpers/bondi_solutions.jl")
-include("helpers/null_cone.jl")
-
 const FIELDS = keys(BONDI_QUANTITIES)
 const ORIGIN = SVector(0.0, 0.0, 0.0)
 
@@ -122,24 +117,6 @@ end
                            C3b=-4.5im / ν^3)
     r = 1e6
     @test r * conj(bondi_exact(flat, u, r, n).Hr) ≈ news_exact(flat, u, n) rtol = 1e-8
-end
-
-@testset "The analytic worldtubes solve the vacuum equations" begin
-    # Guards the misprinted coefficients of W for l = 3 (a wrong one leaves a Ricci
-    # tensor of first order in the amplitude) and the Jacobians of the mapped metrics.
-    x = SVector(0.3, 2.0, -3.0, 1.5)
-    largest(m) = maximum(abs, RicciTensor(OpaqueMetric(m), x))
-    for m in (bouncing(), rotating(), gauge_wave(; mass=1.0, u0=0.0), gauge_wave(; u0=0.0))
-        @test largest(m) < 1e-15
-    end
-    none = (B2=0, C2a=0, C2b=0, B3=0, C3a=0, C3b=0)
-    for k in ((B2=0.5im,), (C2a=1.5,), (C2b=0.5,), (B3=0.5im,), (C3a=1.5,), (C3b=0.5im,)),
-        truncated in (true, false)
-        ricci = [largest(LinearizedBondi(; amplitude, ν=0.8, truncated, none..., k...))
-                 for amplitude in (1e-2, 1e-3, 1e-4)]
-        @test ricci[1] / ricci[2] ≈ 100 rtol = 0.05
-        @test ricci[2] / ricci[3] ≈ 100 rtol = 0.05
-    end
 end
 
 @testset "The data are those of the null cone followed off the worldtube" begin

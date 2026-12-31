@@ -15,7 +15,6 @@ rows_at(times; hole=HOLE) =
 const TIMES = collect(0.1 .* (0:11))        # not all of them binary fractions
 const ROWS = rows_at(TIMES)
 
-same_bits(a, b) = size(a) == size(b) && reinterpret(UInt64, vec(a)) == reinterpret(UInt64, vec(b))
 write_rows(path, rows; kw...) = open_worldtube(f -> foreach(w -> push!(f, w), rows), path,
                                                FILE_SPHERE; kw...)
 

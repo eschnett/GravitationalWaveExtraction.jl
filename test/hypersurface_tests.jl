@@ -9,9 +9,6 @@ using Test
 using TreeWaveExtract
 using TreeWaveExtract: one_minus_y
 
-isdefined(@__MODULE__, :LinearizedBondi) || include("helpers/bondi_solutions.jl")
-include("helpers/cone_volume.jl")
-
 const UNIT = SVector(0.0, 0.0, 0.0)
 directions(cone) = ExtractionSphere(UNIT, 1.0, TreeWaveExtract.lmax(cone)).normals
 
@@ -134,18 +131,19 @@ const VOLUME_HOLE =
               SVector(0.0, 1.0, -2.0, 0.5))
 const HOLE_SPHERE = ExtractionSphere(SVector(0.5, -0.25, 1.0), 12.0, 24)
 const BOUNCING_SPHERE = ExtractionSphere(UNIT, 15.0, 20)
+# The quick tier has flat space, whose J is the largest.
 const NONLINEAR = [
     (; name="flat space on the cones of a wavy surface", metric=Minkowski(),
      surface=wavy_surface, u=0.7, lmax=24, J=0.25,
-     floor=(β=2e-11, Q=5e-9, U=1e-9, W=5e-8, H=1e-8)),
+     floor=(β=2e-11, Q=5e-9, U=1e-9, W=5e-8, H=1e-8), tier=:quick),
     (; name="a spinning, boosted, displaced hole", metric=VOLUME_HOLE, u=0.5, lmax=24,
      sphere=HOLE_SPHERE, surface=coordinate_sphere(HOLE_SPHERE), J=0.1,
-     floor=(β=2e-11, Q=5e-8, U=2e-9, W=5e-8, H=3e-8)),
+     floor=(β=2e-11, Q=5e-8, U=2e-9, W=5e-8, H=3e-8), tier=:gate),
     (; name="the bouncing hole", metric=bouncing(), u=7.0, lmax=20,
      sphere=BOUNCING_SPHERE, surface=coordinate_sphere(BOUNCING_SPHERE), J=0.005,
-     floor=(β=1e-10, Q=1e-8, U=2e-10, W=1e-8, H=3e-9))]
+     floor=(β=1e-10, Q=1e-8, U=2e-10, W=1e-8, H=3e-9), tier=:gate)]
 
-@testset "The hierarchy is the vacuum equations: $(c.name)" for c in NONLINEAR
+@tier_each c.tier @testset "The hierarchy is the vacuum equations: $(c.name)" for c in NONLINEAR
     # Guards every nonlinear term, which nothing above does: the reference has no field
     # equation in it. In flat space J is 0.3, and leaving out any single term, or taking
     # one of the misprints of Moxon et al. (2020), leaves an error of 5·10⁻⁷ or more. The

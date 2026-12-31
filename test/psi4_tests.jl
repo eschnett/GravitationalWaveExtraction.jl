@@ -1,10 +1,10 @@
-# `Ψ₄` at finite radius: pointwise against SpacetimeMetrics' Riemann tensor, its sign
-# and its modes against the Teukolsky wave, and what the sphere has to resolve.
+# `Ψ₄` at finite radius: its sign and its modes against the Teukolsky wave, against the
+# waveform at scri⁺, and what the sphere has to resolve. `riemann_tests` has it pointwise
+# against SpacetimeMetrics' Riemann tensor.
 #
-# The package forms `Ψ₄` from the slice's `E` and `B` and the vacuum equations.
-# The references share neither: one is the contraction of the four-dimensional
-# Riemann tensor, by automatic differentiation of the Christoffel symbols, and the
-# other the wave's own radial functions, differentiated by hand below.
+# The package forms `Ψ₄` from the slice's `E` and `B` and the vacuum equations. The
+# reference here shares neither: it is the wave's own radial functions, differentiated by
+# hand below.
 
 using LinearAlgebra
 using SpacetimeMetrics
@@ -13,38 +13,10 @@ using Test
 using TreeWaveExtract
 using TreeWaveExtract: curvature, radial_triad, transform
 
-isdefined(@__MODULE__, :OpaqueMetric) || include("helpers/opaque.jl")
-include("helpers/teukolsky.jl")
-
-const WAVE_WIDTH = 1.0
-wave(a) = OpaqueMetric(TeukolskyWave(; amplitude=a, width=WAVE_WIDTH))
-second_kind(m, sphere, t) = sample(analytic_provider(m, t; order=2), sphere, t)
 mode(modes, l, m) = modes[l^2 + l + m + 1]
 modes_except(modes, lms...) =
     [modes[l^2 + l + m + 1] for l in 0:(isqrt(length(modes)) - 1) for m in (-l):l
      if (l, m) ∉ lms]
-
-# The null vectors `k` and `m̄` as spacetime vectors.
-function null_vectors(m, x, n; tetrad=:coordinate)
-    α, β, γ = adm_decompose(m, x)
-    er, eθ, eφ = radial_triad(γ, n; tetrad)
-    k = SVector(1 / α, (-β / α - er)...) / √2
-    m̄ = SVector(0, (eθ - im * eφ)...) / √2
-    return k, m̄
-end
-
-# `C_abcd k^a m̄^b k^c m̄^d`, `R_ab m̄^a m̄^b` and the size of the Riemann tensor. The
-# Weyl and the Riemann tensor have the same contraction: they differ by terms with
-# g(k, k), g(k, m̄) or g(m̄, m̄), which vanish, in vacuum or not.
-function by_riemann(m, x, n; tetrad=:coordinate)
-    k, m̄ = null_vectors(m, x, n; tetrad)
-    Rm = RiemannTensor(m, x)
-    kl = metric(m, x) * k
-    full = sum(kl[a] * Rm[a, b, c, d] * m̄[b] * k[c] * m̄[d]
-               for a in 1:4, b in 1:4, c in 1:4, d in 1:4)
-    ricci = sum(Rm[c, a, c, b] * m̄[a] * m̄[b] for a in 1:4, b in 1:4, c in 1:4)
-    return full, ricci, maximum(abs, Rm)
-end
 
 # F⁽ⁿ⁾ of the wave's F(x) = (a λ⁵/24)(x/λ) e^{−x²/λ²} = −(a λ⁶/48) d/dx e^{−x²/λ²}.
 function profile(n, x, a, λ)
@@ -92,61 +64,6 @@ const SIN2 = sqrt(32π / 15)     # sin²θ = SIN2 ₋₂Y₂₀
         @test er ≈ n atol = 1e-15
         @test eθ ≈ SVector(cos(θ) * cos(φ), cos(θ) * sin(φ), -sin(θ)) atol = 1e-15
         @test eφ ≈ SVector(-sin(φ), cos(φ), 0) atol = 1e-15
-    end
-end
-
-const KERR = OpaqueMetric(
-    translate(boost(rotate(KerrSchild(1.0, 0.8), 0.3, 0.7, 0.2), SVector(0.3, 0.1, -0.2)),
-              SVector(0.0, 1.0, -2.0, 0.5)))
-
-@testset "Ψ₄ of a boosted Kerr hole is the Riemann tensor's" begin
-    # Guards every formula of `curvature`, the vacuum substitution and the
-    # contraction: the hole spins, moves and is off the sphere's centre, so no term
-    # vanishes by symmetry.
-    t = 1.75
-    s = second_kind(KERR, ExtractionSphere((0.5, -0.25, 1.0), 10.0, 6), t)
-    err, size, scale, slice, vacuum = zeros(5)
-    for (jet, x, n) in zip(s.jets, s.sphere.points, s.sphere.normals)
-        p = SVector(t, x...)
-        full, _, riemann = by_riemann(KERR, p, n)
-        err = max(err, abs(psi4(jet, n) - full))
-        size, scale = max(size, abs(full)), max(scale, riemann)
-        c = curvature(jet)
-        slice = max(slice, maximum(abs, c.K - ExtrinsicCurvature(KERR, p)))
-        vacuum = max(vacuum, abs(dot(c.γu, c.E)), abs(dot(c.γu, c.B)))
-    end
-    @info "Ψ₄ of boosted Kerr" err size scale slice vacuum
-    @test size > 1e-4                   # it is not a comparison of zeros
-    @test err < 1e-15 * scale
-    @test slice < 1e-17
-    @test vacuum < 1e-14 * scale        # E and B are traceless in vacuum
-end
-
-@testset "On a metric that is not vacuum Ψ₄ is off by half its Ricci tensor" begin
-    # Guards the vacuum substitution, by stating what it costs. The Teukolsky wave
-    # solves the vacuum equations to first order in its amplitude, and by the Gauss
-    # equation the two forms differ by ½ R_ab m̄^a m̄^b, of second order, exactly.
-    sphere = ExtractionSphere((0, 0, 0), 4.0, 4)
-    t = 3.6
-    rows = map((1e-1, 1e-2, 1e-3)) do a
-        m = wave(a)
-        s = second_kind(m, sphere, t)
-        size, off, rest = zeros(3)
-        for (jet, x, n) in zip(s.jets, sphere.points, sphere.normals)
-            full, ricci, _ = by_riemann(m, SVector(t, x...), n)
-            P = psi4(jet, n)
-            size, off = max(size, abs(P)), max(off, abs(P - full))
-            rest = max(rest, abs(P - full - ricci / 2))
-        end
-        @info "Ψ₄ of the Teukolsky wave against Riemann" a size off rest
-        (; size, off, rest)
-    end
-    for k in 1:3
-        @test rows[k].rest < 1e-14 * rows[k].size
-    end
-    for k in 1:2
-        @test rows[k].off / rows[k + 1].off ≈ 100 rtol = 5e-3
-        @test rows[k].size / rows[k + 1].size ≈ 10 rtol = 5e-3
     end
 end
 
@@ -262,6 +179,26 @@ end
     @test length(p.modes) == 25 && all(iszero, p.modes[1:4])
 end
 
+@testset "Ψ₄ at finite radius approaches that at scri⁺ as 1/R" begin
+    # Guards the two halves of the package against each other: sign, factor and phase.
+    m = TeukolskyWave(; amplitude=1e-4, width=1.0)
+    (; w) = teukolsky_errors(; a=1e-4, R=10.0, h=0.05, n=8, to=2.0)
+    k = findall(t -> -1 ≤ t - 10 ≤ 1, w.t)
+    scri = w[:psi4, 2, 0][k]
+    errs = map((20.0, 40.0, 80.0)) do R
+        sphere = ExtractionSphere((0, 0, 0), R, 8)
+        finite = map(w.t[k]) do t
+            u = t - 10                                  # both clocks are t − r
+            provider = analytic_provider(OpaqueMetric(m), R + u; order=2)
+            psi4_modes(sample(provider, sphere, R + u)).modes[7]
+        end
+        largest(finite - scri) / largest(scri)
+    end
+    @info "R Ψ₄ at R = 20, 40, 80 against scri⁺" errs
+    @test errs[1] / errs[2] ≈ 2 rtol = 0.2
+    @test errs[2] / errs[3] ≈ 2 rtol = 0.2
+end
+
 @testset "What Ψ₄ cannot be formed from is refused" begin
     # Guards against a first-kind provider's sample, whose missing second
     # derivatives would otherwise be a MethodError deep inside.
@@ -304,26 +241,6 @@ end
     @test normal < 1e-15
     @test tangent < 1e-15
     @test default > 0.1
-end
-
-@testset "Ψ₄ with the normal-based tetrad is the Riemann tensor's" begin
-    # Guards the contraction with the other triad: `(E − i B)(m̄, m̄)` stands for the
-    # Weyl tensor with `k` and `m̄` only if `e_r` is orthogonal to `m̄` and the triad is
-    # right-handed. The sphere and the hole are those of the default's test.
-    t = 1.75
-    s = second_kind(KERR, ExtractionSphere((0.5, -0.25, 1.0), 10.0, 6), t)
-    err, size, scale, apart = zeros(4)
-    for (jet, x, n) in zip(s.jets, s.sphere.points, s.sphere.normals)
-        full, _, riemann = by_riemann(KERR, SVector(t, x...), n; tetrad=:normal)
-        P = psi4(jet, n; tetrad=:normal)
-        err = max(err, abs(P - full))
-        size, scale = max(size, abs(full)), max(scale, riemann)
-        apart = max(apart, abs(P - psi4(jet, n)))
-    end
-    @info "Ψ₄ of boosted Kerr, normal-based" err size scale apart
-    @test size > 1e-4
-    @test apart > 1e-5                  # it is not the default again
-    @test err < 1e-15 * scale
 end
 
 @testset "The tetrads agree where the radius is orthogonal to the sphere" begin

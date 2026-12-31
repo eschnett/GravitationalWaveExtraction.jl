@@ -6,6 +6,7 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 SpacetimeMetrics = "77e61b41-605e-43a6-b70f-04b7dcd1f572"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+TreeAMR = "91bc416d-811c-44c1-9bc4-b9c8bbdbbd08"
 TreeWaveExtract = "e87c6e3f-e56c-496c-b0c6-449688c1f190"
 
 # The package from this checkout, and SpacetimeMetrics from its GitHub `main`,
@@ -14,6 +15,9 @@ TreeWaveExtract = "e87c6e3f-e56c-496c-b0c6-449688c1f190"
 # what `Pkg.test` resolves. The checkout at `~/src/jl/SpacetimeMetrics` is not
 # what the tests see. FastSphericalHarmonics is left out on purpose: the
 # package has to load the transforms' backend by itself (`package_tests.jl`).
+#
+# TreeAMR is here for its shared test code alone, `test/shared/TreeTests.jl`,
+# which every release from 0.3.4 on ships. The package does not depend on it.
 [sources]
 SpacetimeMetrics = {rev = "main", url = "https://github.com/eschnett/SpacetimeMetrics.jl"}
 TreeWaveExtract = {path = ".."}
@@ -21,3 +25,4 @@ TreeWaveExtract = {path = ".."}
 [compat]
 AbstractSphericalHarmonics = "1.2"
 HDF5 = "0.17"
+TreeAMR = "0.4"
