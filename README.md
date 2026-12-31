@@ -1,6 +1,7 @@
 # GravitationalWaveExtraction.jl
 
 [![CI](https://github.com/eschnett/GravitationalWaveExtraction.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/eschnett/GravitationalWaveExtraction.jl/actions/workflows/CI.yml)
+[![codecov](https://codecov.io/gh/eschnett/GravitationalWaveExtraction.jl/graph/badge.svg)](https://codecov.io/gh/eschnett/GravitationalWaveExtraction.jl)
 
 `GravitationalWaveExtraction` extracts gravitational waves from a numerical-relativity
 simulation, written as a companion to
