@@ -391,7 +391,7 @@ longer include their helpers.
 
 - Two tiers; `full` is the gate's set, and there is no `jobs/full.toml`.
 - `riemann_tests` is the gate's as a whole. It fits the quick tier's time, 145 s with it in three
-  processes, and not its memory: 10.8 GB against 8.
+  processes, and not its memory: 10.5 GB against 8.
 - One quick job on GitHub, not shards.
 - The gate on 12 and 40 cores of a node, nine processes each.
 - No TagBot and no Dependabot: the package is not registered, and `TESTING.md` asks for neither.

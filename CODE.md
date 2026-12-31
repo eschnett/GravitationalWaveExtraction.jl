@@ -2515,7 +2515,7 @@ null cone's rays for each type of metric (10 to 20 s). The tests hide the metric
 first two behind `test/helpers/opaque.jl`, so that they compile once and not for each type.
 
 **`riemann_tests` is the gate's for its memory (proposed):** beside two other processes it took a
-run to 10.8 GB, against the 8 GB `TESTING.md` allows on the laptop; a hint of 2 GB for the heap
+run to 10.5 GB, against the 8 GB `TESTING.md` allows on the laptop; a hint of 2 GB for the heap
 (`--heap-size-hint`) left it at 4.9 GB and took longer. Everything that needs the tensor is in that
 one file, which costs one compilation in place of the three it was.
 
@@ -2524,8 +2524,8 @@ lock not counted:
 
 | Run | Took |
 |---|---|
-| quick, `Pkg.test()`: three processes of one thread | 116 s, and 124 s with `Pkg`'s own work; 7.2 GB resident in all at most |
-| quick with `--check-bounds=yes` | 119 s; 6.6 GB |
+| quick, `Pkg.test()`: three processes of one thread | 116 and 110 s, and 124 and 119 s with `Pkg`'s own work; 7.1 and 7.6 GB resident in all at most, of the 8 allowed |
+| quick with `--check-bounds=yes` | 119 s; 6.5 GB |
 | gate, by file: `riemann_tests`, `scri_tests`, `evolution_tests`, `hypersurface_tests` | 147, 93, 81 and 63 s |
 | the same with `--check-bounds=yes` | 137, 100, 88 and 68 s |
 | gate on a cluster; scheduled, on GitHub; quick, on GitHub | not run yet |
