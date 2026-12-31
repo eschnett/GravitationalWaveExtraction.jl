@@ -191,9 +191,11 @@ function linear_operator(cone, b, l; ε=1e-5)
     return A, (pinned(unit(n + 1)) - pinned(-unit(n + 1))) / 2ε
 end
 function largest_stable(A, c)
-    P = Matrix{Float64}(I, size(A))
-    P[1, :] .= 0
-    P[1, end] = c
+    n = size(A, 1) - 1
+    P = Matrix{Float64}(I, size(A))         # the reset, `:linear`
+    profile = (1 .- GravitationalWaveExtraction.RadialGrid(n).y) / 2
+    P[1:n, 1] -= profile
+    P[1:n, end] += c * profile
     radius(h) = maximum(abs, eigvals(P * (I + h * A * (I + h * A / 2 * (I + h * A / 3 * (I + h * A / 4))))))
     h = 0.0
     # The map's own mode is neutral, but for rounding.

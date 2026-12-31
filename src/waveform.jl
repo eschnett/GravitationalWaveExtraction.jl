@@ -196,8 +196,7 @@ function load_series(path, options)
         g = h5["scri"]
         a = attributes(g)
         for (name, value) in pairs(options)
-            # Without it, it is from when there was only `:point`.
-            found = name === :reset && !haskey(a, "reset") ? "point" : read(a[String(name)])
+            found = name === :reset ? String(checkpoint_reset(a)) : read(a[String(name)])
             found == value || throw(ArgumentError(
                 "$path was written with $name = $found, and now it is $value; a run is " *
                 "continued with the options it was started with"))
@@ -214,7 +213,7 @@ end
 
 """
     extract_waveform(worldtube, output; lmax, nradial = 12, output_lmax = 8, stride = 1,
-                     cadence, filter = ConeFilter(lmax - 2), reset = :point, until = Inf,
+                     cadence, filter = ConeFilter(lmax - 2), reset = :linear, until = Inf,
                      checkpoint = output * ".checkpoint", checkpoint_steps = 200,
                      progress = nothing) -> (; u, steps, rows)
 
@@ -228,7 +227,8 @@ reads.
 - `stride`: a step of the evolution is `2 stride` samples of the worldtube;
 - `cadence`: the inertial time between two rows, by default a step;
 - `reset`: how `J` at the worldtube is set after a step, see [`CharacteristicEvolution`](@ref).
-  `Ψ₀` from a distant worldtube needs `:linear`, or much shorter steps;
+  `:linear` for a new run, and by default a continued one's own, which is `:point` if its
+  checkpoint is from before there was a choice;
 - `until`: the last worldtube time to use.
 
 **A run can be continued.** After every `checkpoint_steps` steps and at the end its state is
@@ -245,10 +245,14 @@ function extract_waveform(worldtube::AbstractString, output::AbstractString;
                           output_lmax::Integer=8, stride::Integer=1,
                           cadence::Union{Nothing,Real}=nothing,
                           filter::Union{Nothing,ConeFilter,Missing}=missing,
-                          reset::Symbol=:point,
+                          reset::Union{Nothing,Symbol}=nothing,
                           until::Real=Inf,
                           checkpoint::AbstractString=output * ".checkpoint",
                           checkpoint_steps::Integer=200, progress=nothing)
+    if reset === nothing
+        reset = ispath(checkpoint) ?
+                h5open(h5 -> checkpoint_reset(attributes(h5)), checkpoint, "r") : :linear
+    end
     check_reset(reset)
     checkpoint_steps ≥ 1 || throw(ArgumentError(
         "there is at least one step between checkpoints, got $checkpoint_steps"))

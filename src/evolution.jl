@@ -167,7 +167,7 @@ end
 
 """
     CharacteristicEvolution(cone, source; J, first = 1, gauge = WorldtubeGauge(),
-                            reset = :point)
+                            reset = :linear)
 
 The state of an evolution along the null cones from a worldtube: `J` on the cone at the
 retarded time `u`, that of the sample `n` of the [`WorldtubeSource`](@ref) `source`, and
@@ -179,10 +179,11 @@ drops. [`evolve!`](@ref) advances it, and [`save_checkpoint`](@ref) writes it to
 `reset` is how `J` at `y = −1` is set to the worldtube's after each step. What it is off by is
 the step's error there, and
 
-- `:point` changes the value at that point alone. The polynomial along the ray then has a kink of
-  that size at its end, whose third derivative at scri⁺ is in `Ψ₀`;
 - `:linear` adds the difference times `(1 − y)/2` along the whole ray, which has no higher
-  derivative, and leaves `J` at scri⁺ as it is.
+  derivative, and leaves `J` at scri⁺ as it is;
+- `:point` changes the value at that point alone, as this package did at first. The polynomial
+  along the ray then has a kink of that size at its end, whose third derivative at scri⁺ is in
+  `Ψ₀` and spoils it from a distant worldtube.
 """
 mutable struct CharacteristicEvolution{G<:ConeGauge,S<:WorldtubeSource,N<:NamedTuple}
     const cone::NullCone
@@ -198,7 +199,7 @@ end
 
 function CharacteristicEvolution(cone::NullCone, source::WorldtubeSource; J=nothing,
                                  first::Integer=1, gauge::ConeGauge=WorldtubeGauge(),
-                                 reset::Symbol=:point)
+                                 reset::Symbol=:linear)
     check_reset(reset)
     1 ≤ first ≤ length(source) || throw(ArgumentError(
         "the first cone is at sample $first of the worldtube, which has $(length(source))"))
@@ -352,6 +353,9 @@ function save_checkpoint(path::AbstractString, ev::CharacteristicEvolution; also
     return nothing
 end
 
+# From the attributes of a checkpoint. Before there was a choice it was `:point`.
+checkpoint_reset(a) = haskey(a, "reset") ? Symbol(read(a["reset"])) : :point
+
 """
     load_checkpoint(path, source; gauge = WorldtubeGauge()) -> CharacteristicEvolution
 
@@ -359,7 +363,8 @@ The evolution that [`save_checkpoint`](@ref) wrote to `path`, to be continued by
 [`evolve!`](@ref) with a `source` that has the same samples up to there and may have more.
 It continues to the bit as the one that was saved would have. The `gauge` has to be given
 again, since the file has its name and what it evolves, not the gauge itself. The `reset` is the
-file's; one without it was written when there was only `:point`.
+file's. One without it was written when there was only `:point`, and goes on with that: resuming an
+old run keeps its old behaviour, `Ψ₀` included, and does not take the new default.
 """
 function load_checkpoint(path::AbstractString, source::WorldtubeSource;
                          gauge::ConeGauge=WorldtubeGauge())
@@ -389,7 +394,7 @@ function load_checkpoint(path::AbstractString, source::WorldtubeSource;
         cone = NullCone(read(a["lmax"]), read(a["nradial"]); filter)
         names = Tuple(Symbol.(read(a["state"])))
         state = NamedTuple{names}(map(q -> read(h5[String(q)]), names))
-        reset = haskey(a, "reset") ? Symbol(read(a["reset"])) : :point
+        reset = checkpoint_reset(a)
         check_reset(reset)
         return CharacteristicEvolution(cone, source, gauge, reset, n, u, state,
                                        read(a["observed"]) == 1, nothing)

@@ -3,10 +3,10 @@
 #     julia --project=. scripts/extract_waveform.jl WORLDTUBE.h5 WAVEFORM.h5 [name=value …]
 #
 # The names are keywords of `extract_waveform`: the numbers `lmax`, `nradial`, `output_lmax`,
-# `stride`, `cadence`, `until`, `checkpoint_steps`, and `reset`, `point` or `linear`. Run again, it goes on from
-# the checkpoint beside the output with what the worldtube file has got since. At the end it
-# prints how far the rows are from the Bianchi identities. `CODE.md`, "How to extract a
-# waveform".
+# `stride`, `cadence`, `until`, `checkpoint_steps`, and `reset`, `linear` or `point`. Run again,
+# it goes on from the checkpoint beside the output with what the worldtube file has got since,
+# with the checkpoint's `reset` if none is given. At the end it prints how far the rows are from
+# the Bianchi identities. `CODE.md`, "How to extract a waveform".
 
 using GravitationalWaveExtraction
 

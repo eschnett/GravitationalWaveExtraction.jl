@@ -1332,7 +1332,7 @@ the cone with `J` and the worldtube's sample `n`:
   steps by itself, with an Adams–Bashforth rule of third order in M23, Fig. 5, and interpolates
   the worldtube's data to them; Barkett et al. (2020), Sec. IV E, have an adaptive Dormand–Prince rule.
 - **`J` at `y = −1` is set to the worldtube's `J`** after each step **(proposed)**, without the
-  angular modes the filter drops. The stages are left alone. [Below](#j-at-the-worldtube) is why.
+  angular modes the filter drops, and [the rest of the ray with it](#the-reset-and-ψ₀). The stages are left alone. [Below](#j-at-the-worldtube) is why.
 - **The first cone's `J` loses the modes that the filter drops** **(proposed)**. `H` never has
   any, so that they would stay as they were for the whole run.
 - **The three samples of a step have to be at equal distances,** to `10⁻⁶ h`. A missing sample
@@ -1365,7 +1365,9 @@ on the cone:
 | | 16, 12 | 1.0e-11 | 1.1e-10 | 2.2e-10 | 2.0e-9 |
 | left alone, no filter | 12, 10 | 4e-15 | 4e-15 | 4e-15 | 1.1e-6 |
 | | 16, 12 | 6e-15 | 6e-15 | 6e-15 | 1.5e-8 |
-| set after each step | 12, 10 | 2e-16 | 2e-16 | 2e-16 | 9.9e-9 |
+| set after each step, `:linear` | 12, 10 | 2e-16 | 2e-16 | 2e-16 | 6.9e-9 |
+| | 16, 12 | 3e-16 | 3e-16 | 3e-16 | 1.9e-9 |
+| `:point` | 12, 10 | 2e-16 | 2e-16 | 2e-16 | 9.9e-9 |
 | | 16, 12 | 3e-16 | 3e-16 | 3e-16 | 1.9e-9 |
 
 - **The filter makes a drift that is linear in time,** `5·10⁻¹¹` and `5·10⁻¹³` a unit of `M` at
@@ -1377,18 +1379,18 @@ on the cone:
   only. SpECTRE does neither (`Cce/Components/CharacteristicEvolution.hpp`).
 - **Noise** in `H` at the worldtube does not add up either
   ([below](#what-was-measured-of-the-evolution)).
-- **How `J` is set** is the option `reset`, the [next section](#the-reset-and-ψ₀). The table is
-  for the default, `:point`.
+- **How `J` is set** is the option `reset`, the [next section](#the-reset-and-ψ₀).
 
 ### The reset and `Ψ₀`
 
-`reset = :point`, the default, changes `J` at the one point `y = −1`. **That is what spoils `Ψ₀`
-from a distant worldtube.** With `δ` what `J(−1)` is off by,
+`reset = :linear`, the default, spreads the correction of `J` along the ray. `:point`, which was
+the only way until 2026-12-31, changes `J` at the one point `y = −1`, and **that spoils `Ψ₀` from a
+distant worldtube.** With `δ` what `J(−1)` is off by,
 
-    :point       J(y) ← J(y) + δ ℓ₀(y),       ℓ₀(−1) = 1, and 0 at every other point
     :linear      J(y) ← J(y) + δ (1 − y)/2
+    :point       J(y) ← J(y) + δ ℓ₀(y),       ℓ₀(−1) = 1, and 0 at every other point
 
-- **The kink.** `ℓ₀` is the point's Lagrange polynomial, with `N = n − 1`
+- **The kink of `:point`.** `ℓ₀` is the point's Lagrange polynomial, with `N = n − 1`
 
       ℓ₀(y) = ± (1 − y) P_N′(y)/(N(N + 1)),
       |ℓ₀‴(1)| = 3 P_N‴(1)/(N(N + 1)),     P_N‴(1) = (N + 3)!/(48 (N − 3)!)
@@ -1423,9 +1425,9 @@ the largest difference of any mode from SpECTRE's:
 
 | `reset` | `R` | strain | news | `Ψ₄` | `Ψ₂` | `Ψ₁` | `Ψ₀` |
 |---|---|---|---|---|---|---|---|
-| `:point` | 50 | 3.6e-5 | 2.0e-6 | 2.1e-5 | 9.2e-6 | 1.1e-3 | 2.1 |
-| `:linear` | 50 | 3.7e-5 | 7.7e-7 | 2.1e-5 | 2.2e-6 | 4.2e-4 | 6.6e-4 |
-| `:point` | 100 | 5.5e-5 | 1.2e-6 | 2.1e-5 | 9.1e-6 | 2.5e-3 | 7.7 |
+| `:point` | 50 | 3.6e-5 | 2.3e-6 | 2.2e-5 | 9.7e-6 | 1.1e-3 | 2.1 |
+| `:linear` | 50 | 3.7e-5 | 9.9e-7 | 2.1e-5 | 2.7e-6 | 4.2e-4 | 6.6e-4 |
+| `:point` | 100 | 5.5e-5 | 1.5e-6 | 2.1e-5 | 9.6e-6 | 2.5e-3 | 7.8 |
 | `:linear` | 100 | 5.6e-5 | 1.0e-6 | 2.1e-5 | 3.0e-6 | 1.3e-3 | 4.2e-3 |
 
 - **With `:linear` they do not depend** on `n = 8, 12, 16` to two digits, and `Ψ₁` and `Ψ₀` hardly on
@@ -1454,8 +1456,12 @@ the largest difference of any mode from SpECTRE's:
   | orbiting, `:point` | 5.2e-7, 7.7e-7, 2.0e-6 | 5.1e-5, 5.0e-4, 1.5e-3 | 0.45, 3.0, 5.5 |
   | orbiting, `:linear` | 8.2e-7, 8.2e-7, 8.2e-7 | 5.2e-5, 2.9e-4, 5.2e-4 | 1.9e-4, 3.0e-4, 1.7e-3 |
 
-  So with `:point` the kink grows with the time, near a hole too. **One number is worse** with
-  `:linear`: the orbiting hole's news in the first `100 M`, `8.2·10⁻⁷` for `5.2·10⁻⁷`.
+  So with `:point` the kink grows with the time, near a hole too. **Slightly worse** with
+  `:linear`: the news of the orbiting and the rotating hole in the first `100 M`, `8.2·10⁻⁷` for `5.2`
+  and `5.1·10⁻⁷`; the orbiting hole's in `20 M`, by 10 to 30 %, `3.2·10⁻⁸` for `2.6·10⁻⁸` at `h = M/4`,
+  and `300 M` after the cubic ansatz, `8.2·10⁻⁷` for `3.8·10⁻⁷`; and the regular linearised
+  solution's strain, by 20 %. All of these are the step's error at sizes far below `10⁻⁵`, but for
+  the strain at the coarsest step.
 
 **Tried and not taken,** on the same wave:
 
@@ -1478,8 +1484,11 @@ the largest difference of any mode from SpECTRE's:
 - **A fit of `J` by `z` and `z³`** gives `2·10⁻³`, because the wave's `J` has no other power of `z`;
   it is wrong where `J` has.
 
-**The default is `:point`** still **(open)**: `:linear` is the better one in all that was measured but the
-one number above.
+**The default is `:linear`.** Erik decided it on 2026-12-31, on these measurements and with what is
+slightly worse. `:point` stays available. **A run from before that is continued with
+`:point`:** its checkpoint has no `reset`, which is read so, and `load_checkpoint` and an
+`extract_waveform` that is not told a `reset` go on with it. Its `Ψ₀` stays as bad as it was; to
+have the new one the run has to be started again.
 
 ### The sources
 
@@ -1531,7 +1540,8 @@ into its place.
 
 - **A resumed run is the uninterrupted one to the bit,** in another process and with another number
   of threads too. The first stage is solved again from `J`.
-- **The `reset`** is in it too, and one without it is of `:point`.
+- **The `reset`** is in it too. One without it is from before there was a choice and goes on with
+  `:point`, not with the default ([The reset and `Ψ₀`](#the-reset-and-ψ₀)).
 - **It refuses** another gauge's name, another sphere, a source that is too short, and one whose
   sample has another time.
 - **To follow a run that is going on:** `evolve!` returns when the file has no two further rows, in
@@ -1555,18 +1565,18 @@ coordinates that rotate with `ω = 0.1`, runs from `0` to `10`, with `|J| = 0.00
 |---|---|---|---|---|---|
 | 8 | 12 | 1/4 | 7.5e-4 | 4.4e-6 | 5.1e-8 |
 | 12 | 12 | 1/4 | 1.8e-5 | 4.1e-8 | 4.4e-10 |
-| 16 | 12 | 1/4 | 6.3e-7 | 4.7e-10 | 4.4e-10 |
+| 16 | 12 | 1/4 | 6.2e-7 | 4.7e-10 | 4.4e-10 |
 | 20 | 12 | 1/4 | 5.6e-8 | 2.5e-10 | 4.4e-10 |
-| 20 | 5 | 1/4 | 1.0e-5 | 4.8e-6 | 2.1e-6 |
-| 20 | 6 | 1/4 | 5.1e-7 | 3.5e-7 | 1.2e-7 |
-| 20 | 8 | 1/4 | 5.6e-8 | 1.3e-9 | 4.3e-10 |
-| 20 | 12 | 2 | 7.7e-3 | 1.3e-6 | 1.1e-5 |
-| 20 | 12 | 1 | 7.5e-5 | 6.1e-8 | 1.2e-7 |
+| 20 | 5 | 1/4 | 9.1e-6 | 4.6e-6 | 2.0e-6 |
+| 20 | 6 | 1/4 | 5.8e-7 | 4.4e-7 | 1.1e-7 |
+| 20 | 8 | 1/4 | 5.6e-8 | 1.4e-9 | 4.3e-10 |
+| 20 | 12 | 2 | 7.7e-3 | 1.4e-6 | 1.3e-5 |
+| 20 | 12 | 1 | 9.9e-5 | 6.2e-8 | 1.2e-7 |
 | 20 | 12 | 1/2 | 1.0e-6 | 3.9e-9 | 7.1e-9 |
 | 20 | 12 | 1/8 | 1.9e-8 | 1.8e-11 | 2.7e-11 |
 
 So the time evolution, the grid that moves with the worldtube and the hierarchy fit together,
-with every nonlinear term. The step's error falls by 14 to 22 for each halving on the bouncing hole;
+with every nonlinear term. The step's error falls by 14 to 23 for each halving on the bouncing hole;
 where the steps are coarse against the motion it falls faster.
 
 **The linearised solution** with `J⁽⁰⁾ = 0`, `B = 0`, `C_a = 3/2`, `ν = 1`, on a sphere of radius 5 with
@@ -1575,12 +1585,12 @@ steps of `2π/40`: the largest error of `J` over the amplitude `a`, up to 1, 10 
 | `a` | 1 | 10 | 100 |
 |---|---|---|---|
 | 1e-2 | 8.0e-5 | 1.3e-4 | 1.3e-4 |
-| 1e-3 | 8.0e-6 | 1.3e-5 | 1.3e-5 |
-| 1e-4 | 8.1e-7 | 1.4e-6 | 1.4e-6 |
+| 1e-3 | 8.0e-6 | 1.3e-5 | 1.4e-5 |
+| 1e-4 | 8.0e-7 | 1.4e-6 | 1.4e-6 |
 
 It is the second order in `a` that the solution leaves, and it stops growing. At `a = 10⁻⁷` the
-error over a period is `3.8·10⁻⁵, 2.3·10⁻⁶, 1.4·10⁻⁷` with
-8, 16 and 32 steps a period, which is the orders 4.07 and 4.03, and `4·10⁻³, 3·10⁻⁴, 8·10⁻⁹` with 4,
+error over a period is `3.9·10⁻⁵, 2.5·10⁻⁶, 1.5·10⁻⁷` with
+8, 16 and 32 steps a period, which is the orders 3.99 and 4.02, and `4·10⁻³, 3·10⁻⁴, 9·10⁻⁹` with 4,
 5 and 6 radial points. The solution has the degree 4, but the filter takes the last coefficient, so
 that 5 points do not hold it.
 
@@ -1592,7 +1602,7 @@ worldtube's own data.
 | hole | largest `J` | error at `10 M` | `100 M` | `500 M` | `990 M` | `1000 M` |
 |---|---|---|---|---|---|---|
 | bouncing | 1.3e-2 | 4.5e-8 | 1.9e-9 | 1.9e-9 | 4.5e-8 | 1.9e-9 |
-| rotating | exactly 0 | 7e-16 | 9e-16 | 9e-16 | 9e-16 | 1.0e-15 |
+| rotating | exactly 0 | 8e-16 | 1.0e-15 | 1.0e-15 | 1.0e-15 | 9e-16 |
 | orbiting | 3.2e-3 | 7.1e-9 | 1.4e-8 | 1.4e-8 | 1.4e-8 | 1.4e-8 |
 
 Nothing grows. (The bouncing hole is where it started at `100 M` and in the middle of its motion at
@@ -1603,12 +1613,12 @@ largest change of `J`, over `10⁻¹³`, at the same resolution and step.
 
 | | `u = 1` | 10 | 100 | 300 | 1000 |
 |---|---|---|---|---|---|
-| bouncing | 6.8 | 8.8 | 8.4 | 9.5 | 15 |
-| rotating | 6.4 | 7.2 | 8.0 | 8.3 | 10 |
+| bouncing | 6.7 | 8.8 | 8.1 | 6.7 | 8.1 |
+| rotating | 6.5 | 7.0 | 7.6 | 7.5 | 8.9 |
 | bouncing, `J` at `y = −1` not set | 6.6 | 8.0 | 11 | 19 | 36 |
 | rotating, `J` at `y = −1` not set | 6.9 | 7.2 | 11 | 19 | 30 |
 
-It does not grow by more than the chance of one sample. Where `J` at the worldtube is only the
+It does not grow. (With `reset = :point` it was `15` and `10` at `u = 1000`.) Where `J` at the worldtube is only the
 integral of `H`, it grows as `√u`, a random walk of the neutral mode.
 
 **The step limit.** The equations linearised about a hole at rest of radius `R` are a matrix for
@@ -1621,17 +1631,17 @@ above one. The largest such `h/R`:
 | 12 | 0.31 | 0.34 | 0.25 | 0.19 |
 | 16 | 0.19 | 0.23 | 0.24 | 0.18 |
 | 20 | 0.12 | 0.16 | 0.18 | 0.14 |
-| 24 | 0.077 | 0.11 | 0.13 | 0.11 |
+| 24 | 0.078 | 0.11 | 0.13 | 0.11 |
 
 | `R = 100 M`, `ℓ_max` | `n = 12` | 20 |
 |---|---|---|
 | 16 | 0.22 | 0.16 |
-| 20 | 0.16 | 0.13 |
+| 20 | 0.15 | 0.13 |
 | 24 | 0.11 | 0.11 |
 
 - **Evolutions agree:** with noise of `10⁻¹³` at the worldtube of the hole at rest, 400 steps of
-  `0.95` of the limit stay below `10⁻⁸` in all 26 cases, and with `1.1` of it they do not in 24.
-  In the other two, `ℓ_max = 20` and `24` with 20 points at `R = 15 M`, the growth is too slow to
+  `0.95` of the limit stay below `10⁻⁸` in all 26 cases, and with `1.1` of it they do not in 22.
+  In the other four, `ℓ_max = 20` and `24` with 20 points at both radii, the growth is too slow to
   show in 400 steps.
 - **It is of the order of `R`,** `11 M` or more at `R = 100 M` in this table, and `M/4` is far below
   it. The step is chosen for its error, not for stability.
@@ -1647,15 +1657,16 @@ rest at `(1, 0, 0.5)`; the bouncing hole starts at `u = 7`.
 | after | 0 | 1 | 10 | 50 | 100 | 200 | 400 |
 |---|---|---|---|---|---|---|---|
 | displaced | 4.0e-3 | 3.9e-3 | 2.7e-3 | 3.5e-4 | 1.8e-5 | 5.2e-8 | 1.1e-10 |
-| bouncing | 5.1e-3 | 4.9e-3 | 3.5e-3 | 4.5e-4 | 2.2e-5 | 8.2e-8 | 2.7e-8 |
+| bouncing | 5.1e-3 | 4.9e-3 | 3.5e-3 | 4.5e-4 | 2.2e-5 | 8.3e-8 | 2.7e-8 |
 | orbiting | 3.2e-3 | 3.1e-3 | 2.2e-3 | 2.8e-4 | 1.4e-5 | 4.2e-8 | 1.4e-8 |
 
 - **All of `J` at scri⁺ is wrong at first,** since the ansatz vanishes there and the exact `J` in the
   worldtube's gauge does not. It falls by `e` in some `18 M` at `R = 15 M`, so by `1.2 R`. In the
   partially flat gauge, where the exact `J` vanishes at scri⁺ too, the transient is another one.
 - **The logarithm** does not build up in these runs: the second to last Legendre coefficient of `H`
-  stays below `2·10⁻¹⁰` at 12 and at 20 points for the bouncing hole, and falls to rounding for the
-  displaced one.
+  stays below `3·10⁻¹²` at 12 points and `4·10⁻¹⁴` at 20 for the three holes, and falls to rounding
+  for the displaced one. With `reset = :point` it is up to `2·10⁻¹⁰`, which is the reset's
+  [kink](#the-reset-and-ψ₀).
 
 **The cost** of a step, four cones, on the same machine under load:
 
@@ -1866,7 +1877,8 @@ The tetrad is M(81), at scri⁺ in the inertial frame
   but for the `(3/2)X²`, which they print as `¾X²`, and as SpECTRE has it.
 
 **The sizes:** `Ψ₀` has a third derivative at `y = 1` and a factor `R³`, `Ψ₁` and `Ψ₂` a second
-one and `R²`. Rounding and the step's error in them grow with the radial points, `Ψ₀`'s as `n⁶`.
+one and `R²`. Rounding in them grows with the radial points, `Ψ₀`'s as `n⁶`, and with `reset =
+:point` the step's error does [too](#the-reset-and-ψ₀).
 Between 8 and 12 points are better for it than 16 or 20 where they hold the solution.
 
 ### Uniform inertial time
@@ -1931,44 +1943,44 @@ constant strain are zero. On the wavy surface `|J|` is up to `0.43` and the stra
 
 | case | `ℓ_max` | `n` | `h` | news | `Ψ₄` | `Ψ₃` |
 |---|---|---|---|---|---|---|
-| flat space, wavy surface, `0.7 … 6.7` | 8 | 12 | 0.125 | 8.4e-2 | 4.4e-2 | 3.5e-1 |
-|  | 12 | 12 | 0.125 | 9.7e-4 | 2.6e-3 | 4.0e-3 |
-|  | 16 | 12 | 0.125 | 4.0e-5 | 5.6e-5 | 1.6e-4 |
-|  | 20 | 12 | 0.125 | 3.4e-6 | 2.0e-6 | 1.4e-5 |
-|  | 24 | 12 | 0.125 | 2.6e-7 | 8.4e-8 | 1.1e-6 |
-|  | 16 | 6 | 0.125 | 2.6e-5 | 5.3e-5 | 1.1e-4 |
-|  | 16 | 8 | 0.125 | 3.1e-5 | 5.4e-5 | 1.3e-4 |
-|  | 16 | 16 | 0.125 | 4.5e-5 | 6.0e-5 | 1.9e-4 |
-|  | 16 | 12 | 0.0625 | 4.0e-5 | 5.6e-5 | 1.6e-4 |
-|  | 16 | 12 | 0.25 | 4.0e-5 | 5.3e-5 | 1.6e-4 |
-|  | 16 | 12 | 0.5 | 4.0e-5 | 3.9e-5 | 1.7e-4 |
+| flat space, wavy surface, `0.7 … 6.7` | 8 | 12 | 0.125 | 8.4e-2 | 4.5e-2 | 3.5e-1 |
+|  | 12 | 12 | 0.125 | 9.3e-4 | 2.6e-3 | 3.9e-3 |
+|  | 16 | 12 | 0.125 | 3.9e-5 | 5.4e-5 | 1.6e-4 |
+|  | 20 | 12 | 0.125 | 3.5e-6 | 2.0e-6 | 1.4e-5 |
+|  | 24 | 12 | 0.125 | 2.6e-7 | 8.6e-8 | 1.1e-6 |
+|  | 16 | 6 | 0.125 | 2.6e-5 | 5.2e-5 | 1.1e-4 |
+|  | 16 | 8 | 0.125 | 3.1e-5 | 5.3e-5 | 1.3e-4 |
+|  | 16 | 16 | 0.125 | 4.4e-5 | 5.5e-5 | 1.8e-4 |
+|  | 16 | 12 | 0.0625 | 3.9e-5 | 5.4e-5 | 1.6e-4 |
+|  | 16 | 12 | 0.25 | 3.9e-5 | 5.2e-5 | 1.6e-4 |
+|  | 16 | 12 | 0.5 | 3.9e-5 | 3.0e-5 | 1.6e-4 |
 | bouncing hole, `5 … 25` | 8 | 12 | 0.25 | 2.1e-4 | 1.2e-4 | 9.3e-4 |
 |  | 12 | 12 | 0.25 | 8.5e-7 | 1.6e-6 | 3.1e-6 |
-|  | 16 | 12 | 0.25 | 1.8e-8 | 1.9e-8 | 2.4e-8 |
-|  | 20 | 12 | 0.25 | 1.8e-8 | 1.8e-8 | 2.4e-8 |
-|  | 24 | 12 | 0.25 | 1.8e-8 | 1.8e-8 | 2.4e-8 |
+|  | 16 | 12 | 0.25 | 5.0e-9 | 1.0e-8 | 1.3e-8 |
+|  | 20 | 12 | 0.25 | 5.0e-9 | 6.1e-9 | 8.7e-9 |
+|  | 24 | 12 | 0.25 | 5.0e-9 | 6.1e-9 | 8.7e-9 |
 |  | 16 | 6 | 0.25 | 3.6e-5 | 3.0e-5 | 7.6e-5 |
 |  | 16 | 8 | 0.25 | 1.4e-7 | 1.9e-7 | 4.7e-7 |
-|  | 16 | 16 | 0.25 | 2.6e-8 | 2.6e-8 | 3.4e-8 |
+|  | 16 | 16 | 0.25 | 5.0e-9 | 1.1e-8 | 1.3e-8 |
 |  | 16 | 12 | 0.125 | 3.2e-9 | 1.2e-8 | 1.2e-8 |
-|  | 16 | 12 | 0.5 | 3.1e-7 | 3.1e-7 | 4.4e-7 |
-|  | 16 | 12 | 1.0 | 5.6e-6 | 5.6e-6 | 7.4e-6 |
+|  | 16 | 12 | 0.5 | 7.9e-8 | 9.2e-8 | 1.4e-7 |
+|  | 16 | 12 | 1.0 | 1.3e-6 | 1.4e-6 | 2.2e-6 |
 | orbiting hole, `0 … 20` | 8 | 12 | 0.25 | 3.4e-6 | 1.2e-6 | 1.2e-5 |
-|  | 12 | 12 | 0.25 | 2.6e-8 | 5.6e-9 | 5.3e-8 |
-|  | 16 | 12 | 0.25 | 2.6e-8 | 5.6e-9 | 5.3e-8 |
-|  | 20 | 12 | 0.25 | 2.6e-8 | 5.6e-9 | 5.3e-8 |
-|  | 24 | 12 | 0.25 | 2.6e-8 | 5.6e-9 | 5.3e-8 |
-|  | 16 | 6 | 0.25 | 3.3e-8 | 5.7e-9 | 4.8e-8 |
-|  | 16 | 8 | 0.25 | 2.8e-8 | 5.7e-9 | 5.3e-8 |
-|  | 16 | 16 | 0.25 | 2.5e-8 | 5.6e-9 | 5.3e-8 |
-|  | 16 | 12 | 0.125 | 1.8e-9 | 3.5e-10 | 3.3e-9 |
-|  | 16 | 12 | 0.5 | 4.0e-7 | 9.0e-8 | 8.5e-7 |
-|  | 16 | 12 | 1.0 | 6.4e-6 | 1.4e-6 | 1.3e-5 |
+|  | 12 | 12 | 0.25 | 3.2e-8 | 5.7e-9 | 5.3e-8 |
+|  | 16 | 12 | 0.25 | 3.2e-8 | 5.7e-9 | 5.3e-8 |
+|  | 20 | 12 | 0.25 | 3.2e-8 | 5.7e-9 | 5.3e-8 |
+|  | 24 | 12 | 0.25 | 3.2e-8 | 5.7e-9 | 5.3e-8 |
+|  | 16 | 6 | 0.25 | 3.5e-8 | 5.7e-9 | 4.8e-8 |
+|  | 16 | 8 | 0.25 | 3.2e-8 | 5.7e-9 | 5.3e-8 |
+|  | 16 | 16 | 0.25 | 3.2e-8 | 5.7e-9 | 5.3e-8 |
+|  | 16 | 12 | 0.125 | 2.0e-9 | 3.5e-10 | 3.3e-9 |
+|  | 16 | 12 | 0.5 | 4.9e-7 | 9.1e-8 | 8.5e-7 |
+|  | 16 | 12 | 1.0 | 7.1e-6 | 1.4e-6 | 1.4e-5 |
 
 - **The angular grid is what limits** in flat space, by a factor of 10 to 90 for four degrees;
-  then the step, with 14 to 18 for a halving. The constant strain drifts by the step's error.
+  then the step, with 14 to 17 for a halving until the grid's error is met. The constant strain drifts by the step's error.
 - **With all the modes the filter keeps,** to `ℓ_max − 2`, the news of the wavy surface is
-  `2.4·10⁻², 3.8·10⁻³, 7.3·10⁻⁴, 1.2·10⁻⁴` at `ℓ_max = 8, 12, 16, 20`: the highest modes are the
+  `2.4·10⁻², 3.9·10⁻³, 7.0·10⁻⁴, 1.2·10⁻⁴` at `ℓ_max = 8, 12, 16, 20`: the highest modes are the
   worst.
 - **`Ψ₂` of the holes** is `−M`: `−√(4π)` in the `(0, 0)` mode, to `10⁻³` with the motion and to
   `10⁻¹⁰` at rest, where everything else is below `10⁻¹¹` but `Ψ₀`, `10⁻⁹`.
@@ -1979,9 +1991,9 @@ strain:
 
 | hole | `0 … 100 M` | `450 … 550 M` | `890 … 990 M` |
 |---|---|---|---|
-| bouncing | 9.8e-7, 7.3e-6 | 9.3e-7, 1.5e-4 | 1.2e-6, 4.6e-4 |
-| orbiting | 5.2e-7, 5.1e-5 | 7.7e-7, 5.0e-4 | 2.0e-6, 1.5e-3 |
-| rotating | 5.1e-7, 5.2e-5 | 8.0e-7, 5.1e-4 | 2.1e-6, 1.5e-3 |
+| bouncing | 9.7e-7, 6.5e-6 | 9.4e-7, 3.8e-5 | 9.2e-7, 7.1e-5 |
+| orbiting | 8.2e-7, 5.2e-5 | 8.2e-7, 2.9e-4 | 8.2e-7, 5.2e-4 |
+| rotating | 8.2e-7, 5.2e-5 | 8.2e-7, 2.9e-4 | 8.2e-7, 5.3e-4 |
 
 - **The evolved vector is linear in itself:** `∂_u n = |n| Re(V ð̄ (n/|n|))`. Without `|n|`
   Runge–Kutta's error in a rotation depends on the latitude, and the news of the two holes in
@@ -1993,8 +2005,8 @@ strain:
 | | 0 | 1 | 10 | 50 | 100 | 200 | 300 |
 |---|---|---|---|---|---|---|---|
 | displaced | 7.6e-3 | 7.6e-3 | 6.3e-3 | 1.1e-3 | 6.3e-5 | 1.7e-7 | 2.4e-9 |
-| bouncing | 1.2e-2 | 1.2e-2 | 1.0e-2 | 1.8e-3 | 9.4e-5 | 2.6e-7 | 2.4e-7 |
-| orbiting | 7.6e-3 | 7.6e-3 | 6.3e-3 | 1.1e-3 | 6.3e-5 | 3.9e-7 | 3.8e-7 |
+| bouncing | 1.2e-2 | 1.2e-2 | 1.0e-2 | 1.8e-3 | 9.4e-5 | 2.4e-7 | 1.3e-8 |
+| orbiting | 7.6e-3 | 7.6e-3 | 6.3e-3 | 1.1e-3 | 6.3e-5 | 9.6e-7 | 8.2e-7 |
 
 - **It falls by `e` in some `18 M`, `1.2 R`,** as `J` does in the worldtube's gauge. The gauge
   does not remove the transient, only its largest part at scri⁺, `Ĵ⁽⁰⁾`.
@@ -2009,13 +2021,14 @@ which the map and the inertial time have to take out; its news is `0.14 a` again
 | 1e-2 | 0.1 | 8, 8 | 5.7e-4 | 2.1e-3 | 6.2e-4 | 1.6e-1 | 7.3e-1 | 1.6e-1 |
 | 1e-3 | 0.1 | 8, 8 | 5.7e-5 | 2.1e-4 | 6.2e-5 | 1.6e-2 | 7.3e-2 | 1.6e-2 |
 | 1e-4 | 0.1 | 8, 8 | 5.7e-6 | 2.1e-5 | 6.2e-6 | 1.6e-3 | 7.3e-3 | 1.6e-3 |
-| 1e-7 | 0.8 | 8, 8 | 1.1e-3 | 9.9e-4 | 1.1e-2 | 9.5e-3 | 1.6e-2 | 7.5e-3 |
-| 1e-7 | 0.4 | 8, 8 | 5.7e-5 | 6.0e-5 | 1.9e-3 | 5.2e-4 | 1.1e-3 | 4.6e-4 |
-| 1e-7 | 0.2 | 8, 8 | 3.4e-6 | 3.9e-6 | 7.6e-5 | 3.1e-5 | 7.5e-5 | 4.4e-5 |
+| 1e-7 | 0.8 | 8, 8 | 1.7e-4 | 1.2e-3 | 9.1e-3 | 1.3e-3 | 1.1e-2 | 1.2e-3 |
+| 1e-7 | 0.4 | 8, 8 | 1.1e-5 | 7.2e-5 | 1.8e-3 | 7.8e-5 | 6.9e-4 | 2.1e-4 |
+| 1e-7 | 0.2 | 8, 8 | 7.5e-7 | 4.6e-6 | 6.8e-5 | 4.7e-6 | 4.3e-5 | 2.2e-5 |
+| 1e-7 | 0.1 | 8, 8 | 6.0e-7 | 2.0e-6 | 9.2e-6 | 2.3e-6 | 1.2e-5 | 2.1e-5 |
 | 1e-7 | 0.1 | 8, 5 | 2.2e-2 | 4.6e-2 | 2.0e-2 | 2.5e-3 | 5.1e-3 | 2.2e-3 |
-| 1e-7 | 0.1 | 8, 6 | 5.0e-7 | 1.7e-6 | 9.6e-6 | 2.3e-6 | 1.2e-5 | 3.4e-5 |
+| 1e-7 | 0.1 | 8, 6 | 6.3e-7 | 2.0e-6 | 9.2e-6 | 2.3e-6 | 1.2e-5 | 2.1e-5 |
 | 1e-7 | 0.1 | 4, 6 | 1.2 | 1.5 | 1.2 | 17 | 57 | 7.9 |
-| 1e-7 | 0.1 | 6, 6 | 2.5e-7 | 9.4e-7 | 1.0e-5 | 2.7e-6 | 1.7e-5 | 7.0e-6 |
+| 1e-7 | 0.1 | 6, 6 | 2.3e-7 | 5.2e-7 | 7.0e-6 | 2.7e-6 | 1.6e-5 | 5.0e-6 |
 
 The first three rows are the second order in `a`, which the solution leaves (`0.057 a²` and
 `16 a²` in the news), the next the step's fourth order.
@@ -2027,15 +2040,15 @@ derivatives, over their largest values, and the largest other mode of the strain
 |---|---|---|---|---|---|---|---|
 | 10 | 1e-1 | 8 | 0.05 | 3.5e-4 | 2.8e-4 | 5.3e-4 | 2.4e-4 |
 | 10 | 1e-2 | 8 | 0.05 | 3.5e-5 | 2.8e-5 | 5.6e-5 | 2.4e-5 |
-| 10 | 1e-4 | 8 | 0.05 | 5.4e-7 | 6.5e-7 | 6.0e-6 | 2.5e-7 |
+| 10 | 1e-4 | 8 | 0.05 | 3.8e-7 | 2.8e-7 | 5.5e-6 | 2.4e-7 |
 | 20 | 1e-1 | 8 | 0.05 | 9.1e-5 | 6.9e-5 | 1.3e-4 | 6.5e-5 |
-| 20 | 1e-2 | 8 | 0.05 | 9.1e-6 | 7.0e-6 | 1.7e-5 | 6.6e-6 |
+| 20 | 1e-2 | 8 | 0.05 | 9.3e-6 | 6.8e-6 | 1.6e-5 | 6.6e-6 |
 | 40 | 1e-1 | 8 | 0.05 | 2.3e-5 | 1.7e-5 | 3.6e-5 | 1.7e-5 |
-| 20 | 1e-4 | 8 | 0.2 | 4.1e-5 | 5.0e-5 | 4.9e-3 | |
-| 20 | 1e-4 | 8 | 0.1 | 2.7e-6 | 3.1e-6 | 1.7e-4 | |
-| 20 | 1e-4 | 8 | 0.05 | 2.1e-7 | 2.5e-7 | 5.6e-6 | |
-| 20 | 1e-4 | 8 | 0.025 | 8.4e-8 | 7.9e-8 | 2.6e-7 | |
-| 20 | 1e-4 | 16 | 0.05 | 8.8e-7 | 9.7e-7 | 6.6e-6 | |
+| 20 | 1e-4 | 8 | 0.2 | 4.3e-6 | 7.4e-8 | 4.9e-3 | 6.5e-8 |
+| 20 | 1e-4 | 8 | 0.1 | 2.9e-7 | 6.6e-8 | 1.7e-4 | 6.8e-8 |
+| 20 | 1e-4 | 8 | 0.05 | 1.1e-7 | 6.8e-8 | 5.3e-6 | 6.6e-8 |
+| 20 | 1e-4 | 8 | 0.025 | 9.4e-8 | 6.8e-8 | 2.5e-7 | 6.8e-8 |
+| 20 | 1e-4 | 16 | 0.05 | 1.1e-7 | 6.8e-8 | 5.3e-6 | 6.6e-8 |
 
 - **What the wave leaves is `0.035 a/R²`** (`R` in widths) of its peak in the strain, its own
   second order.
@@ -2060,10 +2073,12 @@ right to first order in the curvature:
 | hole of `M = 10⁻⁴`, `v = 0.27`, displaced by 1.2: size over `M` | 46 | 11 | 1.9 | 0 | 0 |
 | difference | 0.16 | 2.7e-3 | 1.9e-4 | 1.3e-4 | 1.1e-5 |
 | Teukolsky wave, `a = 10⁻⁴`: size over `a` | 0.063 | 0.14 | 0.39 | 1.2 | 0.28 |
-| difference | 1.1e-3 | 8.2e-6 | 6.6e-7 | 9.2e-7 | 2.6e-5 |
+| difference | 3.9e-4 | 4.9e-6 | 6.8e-7 | 7.2e-7 | 2.8e-5 |
 
 This is the only check of `Ψ₁` and `Ψ₀` against an exact value that is not zero, and it is
-linear. The `Ψ₀` error is the step's: at `h = 0.0125` and 8 points it is `3·10⁻⁵`.
+linear. The wave's difference in `Ψ₀` is the reference's rounding at `r = 1000`: against `r = 62.5` and
+`125` it is `2.7·10⁻⁵`, at steps of `0.05` as at `0.0125`. With `reset = :point` it was the step's,
+`1.1·10⁻³`.
 
 **The nonlinear terms** have three checks:
 
@@ -2082,8 +2097,8 @@ linear. The `Ψ₀` error is the step's: at `h = 0.0125` and 8 points it is `3·
   `1.1·10⁻⁴, 2.0·10⁻⁶, 6.9·10⁻⁸, 2.9·10⁻⁸` at `ℓ_max = 12, 16, 20, 24`, and with the printed `¼`
   it is `1.9`.
 - **A single hole is of type D** in every frame, `Ψ₀Ψ₂ = ⅔Ψ₁²`: on the orbiting hole that holds
-  to `2.4·10⁻²` and `1.5·10⁻³` at steps of `1/2` and `1/4`, where the printed `¾X²` would leave
-  `4.6·10⁻²`.
+  to `2.9·10⁻⁵` and `1.2·10⁻⁵` at steps of `1/2` and `1/4` with 8 points, where the printed `¾X²`
+  would leave `4.6·10⁻²`. (With `reset = :point`, `2.2·10⁻³` and `7.4·10⁻⁵`.)
 
 **The cost** of a step and of a step with its row, at four threads on the same machine under
 load:
@@ -2121,7 +2136,7 @@ bianchi_residuals(w)
 | `stride` | 1 | a step is `2 stride` samples of the worldtube |
 | `cadence` | a step | the inertial time between rows |
 | `filter` | `ConeFilter(lmax − 2)` | [the filter](#the-filter) |
-| `reset` | `:point` | [how `J` at the worldtube is set](#the-reset-and-ψ₀); `:linear` for `Ψ₀` and `Ψ₁` |
+| `reset` | `:linear`, or the checkpoint's | [how `J` at the worldtube is set](#the-reset-and-ψ₀) |
 | `until` | the file's end | the last worldtube time |
 | `checkpoint`, `checkpoint_steps` | `<output>.checkpoint`, 200 | |
 
@@ -2457,33 +2472,35 @@ the files without complaint; both radii took `4 min 42 s`.
   codes share no code and no formula's transcription.
 - **SpECTRE's strain against the analytic one** (`compare_strain.jl`): the `(2, 0)` mode is off
   by `3.9·10⁻⁵` of its peak from `R = 50` and `5.6·10⁻⁵` from `100`; without a constant,
-  `3.4·10⁻⁵` and `5.1·10⁻⁵`. This package's is off by `3.1·10⁻⁶` and `1.2·10⁻⁶` on the same
-  worldtubes. Every other mode is below `1.6·10⁻⁶` and `4.3·10⁻⁷` of the peak, in both codes to
+  `3.4·10⁻⁵` and `5.1·10⁻⁵`. This package's is off by `2.3·10⁻⁶` and `6.2·10⁻⁷` on the same
+  worldtubes (`3.1·10⁻⁶` and `1.2·10⁻⁶` with `reset = :point`). Every other mode is below `1.6·10⁻⁶` and `4.3·10⁻⁷` of the peak, in both codes to
   three digits: that part is in the data.
 - **This package against SpECTRE** (`compare_spectre.jl`), the largest difference of any mode
   over SpECTRE's largest, at this package's defaults (steps of `1/4`, 12 radial points):
 
   | | strain | news | `Ψ₄` | `Ψ₃` | `Ψ₂` | `Ψ₁` | `Ψ₀` |
   |---|---|---|---|---|---|---|---|
-  | `R = 50` | 3.6e-5 | 2.3e-6 | 2.2e-5 | 2.3e-6 | 9.7e-6 | 1.1e-3 | **2.1** |
-  | `R = 100` | 5.5e-5 | 1.5e-6 | 2.1e-5 | 1.5e-6 | 9.6e-6 | 2.5e-3 | **7.8** |
+  | `R = 50` | 3.7e-5 | 9.9e-7 | 2.1e-5 | 9.9e-7 | 2.7e-6 | 4.2e-4 | 6.6e-4 |
+  | `R = 100` | 5.6e-5 | 1.0e-6 | 2.1e-5 | 1.0e-6 | 3.0e-6 | 1.3e-3 | 4.2e-3 |
+  | `R = 50`, `reset = :point` | 3.6e-5 | 2.3e-6 | 2.2e-5 | 2.3e-6 | 9.7e-6 | 1.1e-3 | **2.1** |
+  | `R = 100`, `reset = :point` | 5.5e-5 | 1.5e-6 | 2.1e-5 | 1.5e-6 | 9.6e-6 | 2.5e-3 | **7.8** |
 
   The strain's difference is SpECTRE's own distance from the analytic one.
-- **`Ψ₀` at the defaults is wrong, and converges to SpECTRE's.** Its error is the step's error
-  in `J`, differentiated three times in `y` at scri⁺ and multiplied by `R³`. It grows with the
-  radius and with the radial points, and falls at fourth order in the step:
+- **`Ψ₀` and `Ψ₁` do not depend on the step or the radial points** any more: with `n` from 8 to 16 and
+  steps from `1/4` to `1/16` `Ψ₀` stays at `6.5` to `6.6·10⁻⁴` and `4.2` to `4.3·10⁻³`, and `Ψ₁` at
+  `4.2·10⁻⁴` and `1.3·10⁻³`. With 6 points `Ψ₀` is off by `1.1·10⁻³` at `R = 50`. What is left is the
+  wave's second order and SpECTRE's own error ([The reset and `Ψ₀`](#the-reset-and-ψ₀)).
+- **With `reset = :point`,** the only one when SpECTRE's run was first compared, `Ψ₀` was wrong and
+  converged to SpECTRE's at fourth order in the step:
 
-  | `R = 50`, radial points | 6 | 8 | 10 | 12 | 16 |
+  | `:point`, `R = 50`, radial points | 6 | 8 | 10 | 12 | 16 |
   |---|---|---|---|---|---|
   | steps of `1/4` | 0.078 | 0.32 | 0.89 | 2.1 | 8.0 |
   | steps of `1/8` | | 0.020 | | 0.13 | |
   | steps of `1/16` | | 0.0018 | | 0.0084 | |
 
-  At `R = 100` and steps of `1/4` it is `0.31, 1.3, 3.5, 7.8, 28`. `Ψ₁` falls from `1.1·10⁻³` to
-  `4.3·10⁻⁴` with the step and stays there. So `Ψ₀` from a distant worldtube needs steps of
-  `1/16` or shorter with 8 radial points, or [`reset = :linear`](#the-reset-and-ψ₀), which removes
-  the cause; the defaults are not changed **(open)**. The strain, the news and `Ψ₄ … Ψ₂` do not depend on the radial points at
-  this level.
+  At `R = 100` and steps of `1/4` it was `0.31, 1.3, 3.5, 7.8, 28`. `Ψ₁` fell from `1.1·10⁻³` to
+  `4.3·10⁻⁴` with the step. The strain, the news and `Ψ₄ … Ψ₂` depend on neither at this level.
 - **The first cone differed and did not matter:** SpECTRE ran with its example's
   `CauchySecondOrder`, this package with the cubic ansatz. Both start before the pulse, where
   the cone is flat, so both are in the same Bondi frame.
@@ -2707,9 +2724,11 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 - **SpacetimeMetrics has no Teukolsky wave.** `test/helpers/teukolsky.jl` is a copy
   of TreeGeneralizedHarmonic's, on which this package cannot depend. It goes when
   the wave moves to SpacetimeMetrics. The scripts load it from there **(proposed)**.
-- **`Ψ₀` at the defaults is wrong for a distant worldtube,** and `Ψ₁` is good to `10⁻³` only:
-  the reset of `J` at the worldtube's point after each step ([The reset and
-  `Ψ₀`](#the-reset-and-ψ₀)). `reset = :linear` repairs both.
+- **`Ψ₀` and `Ψ₁` are good to some `10⁻³`** on the reference run, `4·10⁻³` and `1.3·10⁻³` at `R = 100`
+  against SpECTRE ([What SpECTRE returned](#what-spectre-returned)). They have been measured against
+  an exact value on weak waves and on holes only. A run continued from a checkpoint without a
+  `reset`, or with `reset = :point`, has a wrong `Ψ₀` from a distant worldtube
+  ([The reset and `Ψ₀`](#the-reset-and-ψ₀)).
 - **The Bondi–Sachs data are formed on the sphere's own grid,** without dealiasing. A worldtube
   whose `ℓ_max` just resolves the metric has `Q` two digits worse than `g_ab`; `lmax` helps
   against the products and not against modes the file does not have.
@@ -2720,8 +2739,8 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
   given; the values at scri⁺ are then not a waveform, and `ScriObserver` refuses them.
 - **The waveform is in the Bondi frame of the first cone,** and has its transient and a constant of
   it in the strain ([above](#the-inertial-time-and-the-frame)).
-- **`Ψ₀` is fragile:** `R³` times a third radial derivative at scri⁺. With `reset = :point` its error
-  is the first to show a step that is too long or too many radial points.
+- **`Ψ₀` is fragile:** `R³` times a third radial derivative at scri⁺. It amplifies
+  what is not smooth along the ray, as the reset at one point was, and rounding and noise.
 - **The map has to stay invertible on the grid.** An evolution stops with an error if it folds over.
 - **The waveform has met no strong wave from a worldtube** with an exact answer: the nonlinear
   checks are flat space, single holes and a pulse on a flat worldtube.

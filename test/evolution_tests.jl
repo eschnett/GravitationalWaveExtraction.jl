@@ -185,12 +185,13 @@ end
 end
 
 @testset "A checkpoint has its reset, and an old one is of the point" begin
-    # Guards a resumed run against going on with the other one.
+    # Guards a resumed run against going on with the other one, the new default above all.
     mktempdir() do dir
         path = joinpath(dir, "check.h5")
         cone = NullCone(6, 6)
         source = worldtube_source(BOUNCING, cone, 0.0, 8.0, 0.5)
-        whole = CharacteristicEvolution(cone, source; reset=:linear)
+        whole = CharacteristicEvolution(cone, source)
+        @test whole.reset === :linear
         evolve!(whole)
         ev = CharacteristicEvolution(cone, source; reset=:linear)
         evolve!(ev; steps=7)

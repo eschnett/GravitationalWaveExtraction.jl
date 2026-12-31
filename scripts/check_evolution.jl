@@ -158,13 +158,16 @@ function linear_operators(cone; R, M=1.0, amplitude=1e-7)
     end
 end
 
-# The largest eigenvalue of a step of `h`, J at the worldtube being set after it.
+# The largest eigenvalue of a step of `h`, J at the worldtube being set after it, `:linear`:
+# what it is off by times `(1 − y)/2` is taken off along the ray.
 function growth(operators, h)
+    n = size(operators[1], 1)
+    profile = (1 .- GravitationalWaveExtraction.RadialGrid(n).y) / 2
     return maximum(operators) do A
         maximum(axes(A, 3)) do k
             z = h * A[:, :, k]
             G = I + z * (I + z / 2 * (I + z / 3 * (I + z / 4)))
-            G[1, :] .= 0
+            G -= profile * G[1:1, :]
             maximum(abs, eigvals(G))
         end
     end

@@ -428,6 +428,21 @@ radius and number of points measured.
   `Cce/ScriPlusValues.cpp` at `c05896b`, and does not reset `J`.
 - **Neither the filter nor the stages** are at fault, and no other way to form `Ψ₀` is needed.
 
-**Proposed:** `reset = :linear`, which spreads the correction along the ray, as an option of
-`CharacteristicEvolution` and `extract_waveform`, and in the checkpoint. The default is `:point` as
-before **(open)**. `CODE.md`, "The reset and `Ψ₀`", has the measurements and what was tried.
+**Proposed** by the investigation: `reset = :linear`, which spreads the correction along the ray, as
+an option of `CharacteristicEvolution` and `extract_waveform`, and in the checkpoint, with `:point`
+as the default still.
+
+**Erik decided on 2026-12-31 that `:linear` is the default,** after the investigation. The reason is
+the largest difference of `Ψ₀` from SpECTRE's on the Teukolsky wave: `6.6·10⁻⁴` for `2.1` at `R = 50`
+and `4.2·10⁻³` for `7.8` at `R = 100`, the same with 8, 12 and 16 radial points, at no cost. He took
+two numbers that are slightly worse with it, both the news of the orbiting hole, which should be
+zero: `8.2·10⁻⁷` for `5.2·10⁻⁷` in the first `100 M` of the long run, where later it is
+`8.2·10⁻⁷` for `2.0·10⁻⁶`, and `2.3·10⁻⁸` for `2.2·10⁻⁸` in `9 M` with steps of `M/4`. The tables made again for the default have a few more of the
+kind, none by more than a factor of 2.2; `CODE.md`, "The reset and `Ψ₀`", lists them.
+
+- **`:point` stays available,** and a checkpoint from before there was a choice goes on with it, so
+  that a run does not change its method in the middle.
+- **Two assertions are of `:point` now,** unchanged: the falling of the type-D error and of the
+  Teukolsky strain's between two steps. With the default both errors are at a floor.
+
+`CODE.md`, "The reset and `Ψ₀`", has the measurements and what was tried.
