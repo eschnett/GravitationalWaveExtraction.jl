@@ -2281,7 +2281,8 @@ values at points, which needs no agreement about harmonics
   itself goes to 200 (`SwshSettings.hpp`).
 
 **The tutorial has the order of a row the other way round,** `θ` fastest, with legends
-`Phi_0_Theta_0, Phi_0_Theta_1, …`. The source is followed, for three reasons that agree:
+`Phi_0_Theta_0, Phi_0_Theta_1, …` (reported as sxs-collaboration/spectre#7742). The source is
+followed, for three reasons that agree:
 
 - `CollocationMetadata::theta` and `phi` in `SwshCollocation.cpp` take the index of `θ` from
   `offset / (2ℓ_max + 1)` and that of `φ` from the remainder;
@@ -2298,7 +2299,8 @@ settles it against SpECTRE's executable.
 `Executables/PreprocessCceWorldtube/PreprocessCceWorldtube.cpp` works at the file's own
 `ℓ_max`; the option `LMaxFactor` is for modes only. A file with a larger `ℓ_max` than the
 fields need is the remedy. (That option is also read from `BufferDepth`: the tag
-`ReduceCceTags::LMaxFactor` names the wrong option. It matters to `MetricModal` only.)
+`ReduceCceTags::LMaxFactor` names the wrong option, so that the factor is 2 whatever the input
+file says. It matters to `MetricModal` only. Reported as sxs-collaboration/spectre#7740.)
 
 ### The writer
 
@@ -2514,6 +2516,13 @@ the files without complaint; both radii took `4 min 42 s`.
 What is followed where a source is inconsistent with itself or another. A
 step that transcribes a formula adds its findings here.
 
+Where SpECTRE's code or documentation has a slip, and not only a paper, it was reported on
+2026-12-31: the `LMaxFactor` option (sxs-collaboration/spectre#7740), `W₃` of
+`LinearizedBondiSachs` (#7741), the tutorial's order of nodal data (#7742), and its Doxygen
+comments (#7743: the sign of the `β` equation, `ð𝒰̄` for `ð𝒰` and missing hats in `Ĥ`, a missing
+`½` in `J` and `K`, and the comments of `LinearizedBondiSachs`' `∂_u` functions). The papers'
+own misprints have not been sent to their authors.
+
 - **`K`.** Moxon et al. (2020) print `K = √(1 − JJ̄)` in Eq. (10e) and
   `√(1 + JJ̄)` in Eq. (19e). The determinant condition gives the plus sign
   **(checked)**.
@@ -2525,7 +2534,8 @@ step that transcribes a formula adds its findings here.
   and (25) give `r/2`. Eq. (42), with `H̄⁽¹⁾`, agrees with (24) and is followed.
 - **The W equation.** Their Eq. (60) has `½ e^{2β} (Λ_W + Λ_W)`, where the
   right-hand side has to be real and Eq. (62) has `Λ_W + Λ̄_W`. The second is
-  followed **(checked** on the null cone**)**.
+  followed **(checked** on the null cone**)**. The leading `1` of Eq. (60) should
+  be `−1` as well: flat space has `Λ_W = 1` and `W = 0`, and Eq. (62) has it so.
 - **The H equation in `y`,** Moxon et al. (2020), Eqs. (66c) and (67), has three misprints: the
   factor of `V ∂_y β`, a missing `1/K`, and a term twice. They are listed [with the
   equation](#the-hierarchy), and what each does is [measured](#what-was-measured-of-the-hierarchy).
@@ -2571,9 +2581,13 @@ step that transcribes a formula adds its findings here.
   with their `J₃`, `U₃` and `β₃`, gives `(3iν C_a − 6B + ν⁴C)/3r`, `−4ν²C/r³` and `5iνC/r⁴`.
   **The second are right** **(checked)**: with them the Ricci tensor is `O(a²)`, `10⁻⁸` at
   `a = 10⁻²`; with the printed ones it is `O(a)`, `3.6·10⁻⁴` for the first and `2.3·10⁻⁴` for the
-  other two. **SpECTRE's `LinearizedBondiSachs` has the last two as printed,** in `W` and in
-  `∂_r W`, so its `(3, ±3)` mode is not a solution. (The first it leaves out, and its constants
-  make it zero.) It has not been reported to SpECTRE.
+  other two. **SpECTRE's `LinearizedBondiSachs` has the last two as printed,** in `W`, in
+  `∂_r W` and in `∂_u W`, so its `(3, ±3)` mode is not a solution: with its coefficients put
+  into this package's metric the Ricci tensor is of first order in the amplitude, `8·10⁻⁵` at
+  `a = 10⁻⁴`, and of second with the corrected ones. (The first it leaves out, and its
+  constants make it zero.) Its tests do not see it: the unit test compares `W` with the same
+  formula, and the news does not depend on `W` to first order. Reported on 2026-12-31 as
+  sxs-collaboration/spectre#7741.
 - **The linearised news.** Barkett et al. (2020), Eq. (138), have `+ℓ(ℓ+1)/4 J_ℓ` in it. Only
   `−ℓ(ℓ+1)/4` gives their own Eqs. (139) and (140), in which the gauge constants drop out
   **(checked)**. Their news is of weight `+2` and half of Moxon et al.'s (2020), Eq. (42).
@@ -2696,15 +2710,22 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
   - **A lock around each call is not enough:** with it, eight tasks at a time
     had up to nine results in ten wrong, by up to `5.9`. The failing
     part is the connection step, which runs in OpenMP; the analysis step under
-    the lock is right. The cause is not known: a likely one is that the OpenMP
-    library mistakes one of Julia's threads for another (unverified).
+    the lock is right. **The cause** (found 2026-12-31): on macOS FastTransforms uses LLVM's
+    OpenMP runtime, which tells threads apart by their stack addresses, and Julia's tasks
+    have stacks of their own, so it takes one thread for another and the loops skip columns
+    or do them twice. With `KMP_GTID_MODE=2` in the environment, which makes it use
+    thread-local storage, the lock alone gave no wrong result in 25 runs. On Linux
+    FastTransforms uses the compiler's OpenMP library; whether the fault exists there is
+    not known, and this package's gate passes there at four threads with the workaround.
   - A lock and one OpenMP thread, `ft_set_num_threads(1)` before every call,
     gave no wrong result in some 10⁴, and are no slower.
 
   `transform` and `evaluate` in `src/modes.jl` do the last, and all of this
   package's transforms have to go through them. **They do not protect** against
   a caller that uses AbstractSphericalHarmonics directly in another task at the
-  same time, such as a horizon finder: the plans are shared.
+  same time, such as a horizon finder: the plans are shared. Making plans at the same time
+  crashes even with a cache per task, in FFTW's planner. Reported as
+  eschnett/AbstractSphericalHarmonics.jl#4.
 - **FFTW has to plan the transforms for one thread.** By default it plans them for several,
   and then nearly the whole time of these small transforms goes into waking threads and waiting
   for them: 125, 190, 217 and 158 µs at `ℓ_max = 12, 16, 20, 24`, against 4.5, 10, 24 and 22 µs
@@ -2712,10 +2733,14 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
   plans when it first meets a pair `(s, ℓ_max)` and keeps the plan, so a caller that uses
   AbstractSphericalHarmonics directly before this package leaves it slow ones. The setting is the
   whole process's: FFTW.jl's own plans made afterwards are for one thread as well, unless
-  `FFTW.set_num_threads` is called again.
-- **`ash_transform!` and `ash_evaluate!` allocate** a matrix of coefficients
-  per call, although they are in place in their arguments. The 42 transforms of
-  `worldtube_modes` allocate 1.8 MB at `ℓ_max = 20`.
+  `FFTW.set_num_threads` is called again. The default is FastTransforms.jl's, half the CPU's
+  threads for FFTW and for OpenMP (JuliaApproximation/FastTransforms.jl#267). Reported as
+  eschnett/AbstractSphericalHarmonics.jl#5.
+- **`ash_transform!` and `ash_evaluate!` allocate** two matrices of coefficients
+  per call, although they are in place in their arguments: one in the extension and one in
+  FastSphericalHarmonics, 28832 bytes at `ℓ_max = 20`. The 42 transforms of
+  `worldtube_modes` allocate 1.8 MB there. Reported as
+  eschnett/AbstractSphericalHarmonics.jl#6.
 - **A gap in a worldtube file's times is not detected** when the file is written or read, only by
   [the evolution](#the-step). A restart from later
   than the last row is accepted, since the file does not know the cadence. A
