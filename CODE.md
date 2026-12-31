@@ -59,6 +59,7 @@ user. `PLAN.md` says which step builds what, and `HISTORY.md` who decided it and
   - [The step](#the-step)
   - [The data on the first cone](#the-data-on-the-first-cone)
   - [`J` at the worldtube](#j-at-the-worldtube)
+  - [The reset and `Ψ₀`](#the-reset-and-ψ₀)
   - [The sources](#the-sources)
   - [What a gauge can change](#what-a-gauge-can-change)
   - [The checkpoint](#the-checkpoint)
@@ -1306,7 +1307,7 @@ is what limits: a factor of about 20 to 100 for every four degrees.
 [the worldtube's data](#the-bondisachs-data-on-the-worldtube) as the boundary values. "M", "B" and
 "M23" are the papers as [above](#the-null-cone). The code is `src/evolution.jl`.
 
-    ev = CharacteristicEvolution(cone, source; J, first, gauge)     at the first cone
+    ev = CharacteristicEvolution(cone, source; J, first, gauge, reset)     at the first cone
     evolve!(ev; until, steps, observer) -> the number of steps      as far as the source goes
     save_checkpoint(path, ev)
     ev = load_checkpoint(path, source; gauge)
@@ -1376,6 +1377,106 @@ on the cone:
   only. SpECTRE does neither (`Cce/Components/CharacteristicEvolution.hpp`).
 - **Noise** in `H` at the worldtube does not add up either
   ([below](#what-was-measured-of-the-evolution)).
+- **How `J` is set** is the option `reset`, the [next section](#the-reset-and-ψ₀). The table is
+  for the default, `:point`.
+
+### The reset and `Ψ₀`
+
+`reset = :point`, the default, changes `J` at the one point `y = −1`. **That is what spoils `Ψ₀`
+from a distant worldtube.** With `δ` what `J(−1)` is off by,
+
+    :point       J(y) ← J(y) + δ ℓ₀(y),       ℓ₀(−1) = 1, and 0 at every other point
+    :linear      J(y) ← J(y) + δ (1 − y)/2
+
+- **The kink.** `ℓ₀` is the point's Lagrange polynomial, with `N = n − 1`
+
+      ℓ₀(y) = ± (1 − y) P_N′(y)/(N(N + 1)),
+      |ℓ₀‴(1)| = 3 P_N‴(1)/(N(N + 1)),     P_N‴(1) = (N + 3)!/(48 (N − 3)!)
+
+  which is `169`, `1024` and `3481` for `n = 8, 12, 16`.
+- **The size.** `J(−1)` is Simpson's rule for the integral of the worldtube's `H`, whose error is
+  `h⁵/2880 ∂_u⁵J` a step. The cone hardly moves the kinks while a wave passes, so that they add up to
+  `h⁴/2880 ∂_u⁴J`. With `Ψ₀ = −(3/2) J⁽³⁾ + … = 2R³ ∂_y³J + …`, [above](#the-weyl-scalars),
+
+      |δΨ₀| ≈ 2R³ · (h⁴/2880) |∂_u⁴J(−1)| · |ℓ₀‴(1)|
+
+  which goes as `h⁴`, `R²` for a wave, whose `J(−1)` is `J⁽¹⁾/R`, and as `n^4.4` from 8 to 16
+  points, where `n^4.6` was measured. For the Teukolsky wave of [the reference run](#the-reference-run) it has no free number:
+
+  | over the largest `Ψ₀` | `n = 6` | 8 | 10 | 12 | 16 |
+  |---|---|---|---|---|---|
+  | `R = 50`, `h = 1/4`, this formula | 0.078 | 0.31 | 0.85 | 1.9 | 6.4 |
+  | measured against SpECTRE | 0.078 | 0.32 | 0.89 | 2.1 | 8.0 |
+  | `R = 100`, `h = 1/4`, this formula | 0.31 | 1.2 | 3.4 | 7.6 | 26 |
+  | measured | 0.31 | 1.3 | 3.5 | 7.8 | 28 |
+
+- **`:linear`** leaves `J` at scri⁺, keeps `J⁽²⁾ = 0` and has no third derivative. It changes `J⁽¹⁾` by
+  `Rδ`, as `:point` does too, since `|ℓ₀′(1)| = ½` for every `n`. The value at `y = −1` is then
+  set to the bit.
+- **The stepping itself is smooth:** without a reset the error of `J` has no Legendre coefficient
+  above rounding beyond the third on the linearised solution, where with `:point` the coefficients
+  to the eleventh are of one size.
+
+**What was measured.** The Teukolsky wave of the reference run (`a = 10⁻³`), 12 points, steps of `1/4`,
+the largest difference of any mode from SpECTRE's:
+
+| `reset` | `R` | strain | news | `Ψ₄` | `Ψ₂` | `Ψ₁` | `Ψ₀` |
+|---|---|---|---|---|---|---|---|
+| `:point` | 50 | 3.6e-5 | 2.0e-6 | 2.1e-5 | 9.2e-6 | 1.1e-3 | 2.1 |
+| `:linear` | 50 | 3.7e-5 | 7.7e-7 | 2.1e-5 | 2.2e-6 | 4.2e-4 | 6.6e-4 |
+| `:point` | 100 | 5.5e-5 | 1.2e-6 | 2.1e-5 | 9.1e-6 | 2.5e-3 | 7.7 |
+| `:linear` | 100 | 5.6e-5 | 1.0e-6 | 2.1e-5 | 3.0e-6 | 1.3e-3 | 4.2e-3 |
+
+- **With `:linear` they do not depend** on `n = 8, 12, 16` to two digits, and `Ψ₁` and `Ψ₀` hardly on
+  the step from `1/2` to `1/16`.
+- **What is left is not the evolution's.** Against the closed form of first order,
+  `Ψ₀ = −(3/2) ∂_u⁻² h` for `ℓ = 2` from [the identities](#the-identities-among-the-outputs), it is `2·10⁻³` at `a = 10⁻³` and `2·10⁻⁴` at `10⁻⁴`: the
+  wave's own second order. At `R = 100` SpECTRE's `Ψ₀` drifts after the pulse, to `3.6·10⁻⁵` of a peak
+  of `8.6·10⁻³`, where this package's stays at `2.6·10⁻⁵` and falls.
+- **The closed form is the Riemann tensor's** to `1.5·10⁻⁴` in `Ψ₀` and `3·10⁻⁵` in `Ψ₁`, at
+  `a = 10⁻⁴` and width 1, extrapolated from `r = 125` and `250`. From the `r = 500` and `1000` of
+  `riemann_tests` rounding, which goes as `r⁵`, leaves `10⁻²` in `Ψ₀`.
+- **On the orbiting hole** `Ψ₀Ψ₂ − ⅔Ψ₁²` over `⅔Ψ₁²` is `1.2·10⁻⁵` for `1.0·10⁻²` at `h = M/2`, and
+  `3.1·10⁻⁶` for `3.2·10⁻⁴` at `M/4`, with 12 points.
+- **Noise** in the worldtube's data, about a hole at rest with `R = 100 M`, comes out in `Ψ₀` at
+  `4·10⁷` times its size with any `n`; with `:point` at `6·10⁹, 7·10¹⁰, 4·10¹¹` with 8, 12 and 16
+  points. The strain's is `5·10³` for `1.1` to `2.2·10⁴`.
+- **The step limit** is the same, to `0.005 R`.
+- **For `1000 M`** at `R = 15 M`, `ℓ_max = 12`, `n = 10`, `h = M/2`, as in [the table of long
+  runs](#what-was-measured-of-the-waveform), the largest values in `0 … 100 M`, `450 … 550 M` and
+  `890 … 990 M`. Type D is `Ψ₀Ψ₂ − ⅔Ψ₁²`, and all of them should be zero:
+
+  | hole, `reset` | news | change of the strain | type D |
+  |---|---|---|---|
+  | bouncing, `:point` | 9.8e-7, 9.3e-7, 1.2e-6 | 7.3e-6, 1.5e-4, 4.6e-4 | 0.39, 2.5, 4.6 |
+  | bouncing, `:linear` | 9.7e-7, 9.4e-7, 9.2e-7 | 6.5e-6, 3.8e-5, 7.1e-5 | 0.017, 0.018, 0.018 |
+  | orbiting, `:point` | 5.2e-7, 7.7e-7, 2.0e-6 | 5.1e-5, 5.0e-4, 1.5e-3 | 0.45, 3.0, 5.5 |
+  | orbiting, `:linear` | 8.2e-7, 8.2e-7, 8.2e-7 | 5.2e-5, 2.9e-4, 5.2e-4 | 1.9e-4, 3.0e-4, 1.7e-3 |
+
+  So with `:point` the kink grows with the time, near a hole too. **One number is worse** with
+  `:linear`: the orbiting hole's news in the first `100 M`, `8.2·10⁻⁷` for `5.2·10⁻⁷`.
+
+**Tried and not taken,** on the same wave:
+
+- **No reset** does as well for `Ψ₀`, and it is what SpECTRE does. The neutral mode is then free, and
+  the strain is worse by up to six times at coarse steps.
+- **`(1 − y)³/8` for `(1 − y)/2`** is a static mode and changes `J⁽³⁾` by `δ`: `Ψ₀` is off by `2.0` and
+  `7.0·10⁻³` for `R = 50` and `100`.
+- **The filter** does not matter: off, at `α = 108, p = 8`, or without `keep_ends` the error stays at
+  `1.9` to `2.1`, and without the reset at `6.6·10⁻⁴`.
+- **`J(−1)` set in the stages too,** at the point, is worse, `3.4` and `9.8`.
+- **Shorter steps by interpolating the worldtube in time** with `:point`: `Ψ₀` falls as `h⁴` if six
+  samples or more are used, to `8·10⁻³` at a quarter of the step and four times the cost; with four
+  samples the interpolation makes it worse, `5.7`.
+- **Richardson's extrapolation** from steps of `1/2` and `1/4`: `0.075` and `0.12`.
+- **`Ψ₀` from `∂Ψ₀ = −½ðΨ₁ + ¾h̄Ψ₂`** by quadrature: `9·10⁻⁴` and `4.2·10⁻³` on this wave. It needs
+  `Ψ₀` on the first cone and adds up every error of `Ψ₁`: over `390 M` of
+  the orbiting hole it goes off by `2.3·10⁻²` with `:point`, where the direct one is off by `0.15`.
+  With `:linear` the two agree to `7·10⁻⁵`.
+- **A fit of `J` by `z` and `z³`** gives `2·10⁻³`, because the wave's `J` has no other power of `z`;
+  it is wrong where `J` has.
+
+**The default is `:point`** still **(open)**: `:linear` is the better one in all that was measured.
 
 ### The sources
 
@@ -1427,6 +1528,7 @@ into its place.
 
 - **A resumed run is the uninterrupted one to the bit,** in another process and with another number
   of threads too. The first stage is solved again from `J`.
+- **The `reset`** is in it too, and one without it is of `:point`.
 - **It refuses** another gauge's name, another sphere, a source that is too short, and one whose
   sample has another time.
 - **To follow a run that is going on:** `evolve!` returns when the file has no two further rows, in
@@ -2016,6 +2118,7 @@ bianchi_residuals(w)
 | `stride` | 1 | a step is `2 stride` samples of the worldtube |
 | `cadence` | a step | the inertial time between rows |
 | `filter` | `ConeFilter(lmax − 2)` | [the filter](#the-filter) |
+| `reset` | `:point` | [how `J` at the worldtube is set](#the-reset-and-ψ₀); `:linear` for `Ψ₀` and `Ψ₁` |
 | `until` | the file's end | the last worldtube time |
 | `checkpoint`, `checkpoint_steps` | `<output>.checkpoint`, 200 | |
 
@@ -2375,8 +2478,8 @@ the files without complaint; both radii took `4 min 42 s`.
 
   At `R = 100` and steps of `1/4` it is `0.31, 1.3, 3.5, 7.8, 28`. `Ψ₁` falls from `1.1·10⁻³` to
   `4.3·10⁻⁴` with the step and stays there. So `Ψ₀` from a distant worldtube needs steps of
-  `1/16` or shorter with 8 radial points, or another way to form it; the defaults are not
-  changed **(open)**. The strain, the news and `Ψ₄ … Ψ₂` do not depend on the radial points at
+  `1/16` or shorter with 8 radial points, or [`reset = :linear`](#the-reset-and-ψ₀), which removes
+  the cause; the defaults are not changed **(open)**. The strain, the news and `Ψ₄ … Ψ₂` do not depend on the radial points at
   this level.
 - **The first cone differed and did not matter:** SpECTRE ran with its example's
   `CauchySecondOrder`, this package with the cubic ansatz. Both start before the pulse, where
@@ -2602,8 +2705,8 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
   of TreeGeneralizedHarmonic's, on which this package cannot depend. It goes when
   the wave moves to SpacetimeMetrics. The scripts load it from there **(proposed)**.
 - **`Ψ₀` at the defaults is wrong for a distant worldtube,** and `Ψ₁` is good to `10⁻³` only:
-  the step's error, differentiated in `y` at scri⁺ and multiplied by powers of `R` ([What
-  SpECTRE returned](#what-spectre-returned)).
+  the reset of `J` at the worldtube's point after each step ([The reset and
+  `Ψ₀`](#the-reset-and-ψ₀)). `reset = :linear` repairs both.
 - **The Bondi–Sachs data are formed on the sphere's own grid,** without dealiasing. A worldtube
   whose `ℓ_max` just resolves the metric has `Q` two digits worse than `g_ab`; `lmax` helps
   against the products and not against modes the file does not have.
@@ -2614,8 +2717,8 @@ SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
   given; the values at scri⁺ are then not a waveform, and `ScriObserver` refuses them.
 - **The waveform is in the Bondi frame of the first cone,** and has its transient and a constant of
   it in the strain ([above](#the-inertial-time-and-the-frame)).
-- **`Ψ₀` is fragile:** `R³` times a third radial derivative at scri⁺. Its error is the first to
-  show a step that is too long or too many radial points.
+- **`Ψ₀` is fragile:** `R³` times a third radial derivative at scri⁺. With `reset = :point` its error
+  is the first to show a step that is too long or too many radial points.
 - **The map has to stay invertible on the grid.** An evolution stops with an error if it folds over.
 - **The waveform has met no strong wave from a worldtube** with an exact answer: the nonlinear
   checks are flat space, single holes and a pulse on a flat worldtube.

@@ -15,6 +15,7 @@
 - [SpECTRE's reference run](#spectres-reference-run)
 - [Test tiers and CI](#test-tiers-and-ci)
 - [The rename to GravitationalWaveExtraction](#the-rename-to-gravitationalwaveextraction)
+- [What spoils `Ψ₀`](#what-spoils-ψ₀)
 
 ## Origin
 
@@ -414,3 +415,19 @@ characteristic extraction is one of its three layers; it was free in the General
 - The UUID is the same.
 - Every document has the new name, also where it tells what an earlier step did.
 - The tests still take TreeAMR, for the shared runner of its `TESTING.md`.
+
+## What spoils `Ψ₀`
+
+**2026-12-31.** Erik asked how `Ψ₀` could be made better, which from a distant worldtube was off by
+2 to 8 times its size. The belief was that its third radial derivative amplifies the step's error.
+It does, but only because step 6's reset of `J` at the worldtube puts that error on a single point:
+the kink is `h⁴/2880 ∂_u⁴J`, and its size, with no free number, is that of the error at every step,
+radius and number of points measured.
+
+- **SpECTRE takes the same derivative** at the same point, `Dy<Dy<Dy<BondiJ>>>` in
+  `Cce/ScriPlusValues.cpp` at `c05896b`, and does not reset `J`.
+- **Neither the filter nor the stages** are at fault, and no other way to form `Ψ₀` is needed.
+
+**Proposed:** `reset = :linear`, which spreads the correction along the ray, as an option of
+`CharacteristicEvolution` and `extract_waveform`, and in the checkpoint. The default is `:point` as
+before **(open)**. `CODE.md`, "The reset and `Ψ₀`", has the measurements and what was tried.

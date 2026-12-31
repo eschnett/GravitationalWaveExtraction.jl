@@ -133,6 +133,47 @@ end
     @test errs[1] > 10errs[2] && errs[2] < 5e-3
 end
 
+@testset "With the linear reset Ψ₁ and Ψ₀ from a distant worldtube are the wave's" begin
+    # Guards `reset = :linear`. Set at its point alone, `J` at the worldtube leaves a kink of
+    # the step's error, whose third derivative at scri⁺, times R³, is many times Ψ₀ and grows
+    # with the radial points. The closed forms are of first order in the amplitude, and the first
+    # cone is flat, five widths before the pulse.
+    m = TeukolskyWave(; amplitude=1e-4, width=4.0)
+    R = 50.0
+    errs(n, reset) = begin
+        (; w) = extract(m, ExtractionSphere((0, 0, 0), R, 6), R - 20, R + 20, 0.5; n, reset)
+        map((:psi1 => teukolsky_psi1, :psi0 => teukolsky_psi0, :strain => teukolsky_strain,
+             :news => (m, u) -> teukolsky_strain(m, u, 1))) do (q, f)
+            exact = f.(Ref(m), w.t .- R)
+            largest(w[q][7, :] - exact) / largest(exact)
+        end
+    end
+    linear, point = [map(n -> errs(n, reset), (8, 12)) for reset in (:linear, :point)]
+    @info "Ψ₁, Ψ₀, the strain and the news with 8 and 12 points" linear point
+    for e in linear
+        @test e[1] < 1e-3 && e[2] < 2e-3 && e[3] < 1e-5 && e[4] < 1e-5
+    end
+    @test point[1][2] > 1 && point[2][2] > 5point[1][2]
+    # Nothing that was good before is worse.
+    for (a, b) in zip(linear, point), q in (3, 4)
+        @test a[q] < 1.1b[q]
+    end
+end
+
+@testset "With the linear reset a hole is of type D at coarse steps" begin
+    # Guards the reset where the worldtube's J is not small, not axisymmetric and in angles
+    # that turn, by the relation of the testset above.
+    errs = map((:linear, :point)) do reset
+        (; w, ev) = extract_exact(ORBITING, ORBITING_START, 0.0, 9.0, (10, 12, 0.5); reset)
+        k = findfirst(==(5.0), w.t)
+        ψ0, ψ1, ψ2 = [evaluate(ev.cone.grid, w[q][:, k], s) for (q, s) in
+                      ((:psi0, 2), (:psi1, 1), (:psi2, 0))]
+        largest(@. ψ0 * ψ2 - 2 / 3 * ψ1^2) / largest(@. 2 / 3 * ψ1^2)
+    end
+    @info "Ψ₀Ψ₂ − ⅔Ψ₁² over ⅔Ψ₁², linear and at the point" errs
+    @test errs[1] < 1e-4 && errs[2] > 50errs[1]
+end
+
 @testset "A rotation, a gauge wave and a hole at rest make nothing" begin
     # Guards the inertial time, whose rate alone sees the gauge wave, the map, which alone
     # sees the rotation, and the sign and factor of Ψ₂.

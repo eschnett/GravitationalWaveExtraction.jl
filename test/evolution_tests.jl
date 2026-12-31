@@ -161,6 +161,49 @@ end
     @test most[200] < 3most[50]
 end
 
+@testset "The linear reset keeps J on the worldtube, the order and the stability" begin
+    # Guards `reset = :linear` in the worldtube's gauge: `J` at `y = −1` is still the
+    # worldtube's to the bit, nothing accumulates, and noise does not grow.
+    m = regular(1e-7)
+    cone = NullCone(6, 8)
+    errs = map((8, 16, 32)) do k
+        source = worldtube_source(m, LINEAR_SPHERE, 0.0, 2π, 2π / k)
+        ev = CharacteristicEvolution(cone, source; J=linear_J(m, 0.0, cone), reset=:linear)
+        evolve!(ev)
+        @test coneJ(ev)[:, :, 1] == filter_angles(cone, source[ev.n].J, 2)
+        largest(coneJ(ev) - linear_J(m, ev.u, cone)) / 1e-7
+    end
+    @info "the error over the amplitude" errs
+    @test all(errs[i] > 12errs[i + 1] for i in 1:2)
+    ε = 1e-13
+    cone = NullCone(8, 8)
+    source = NoisySource(worldtube_source(ROTATING, cone, 0.0, 200.0, 1.0), ε)
+    ev = CharacteristicEvolution(cone, source; J=zeros(ComplexF64, size(cone)), reset=:linear)
+    evolve!(ev)
+    @test largest(coneJ(ev)) < 100ε
+    @test_throws "linear" CharacteristicEvolution(cone, source; reset=:none)
+end
+
+@testset "A checkpoint has its reset, and an old one is of the point" begin
+    # Guards a resumed run against going on with the other one.
+    mktempdir() do dir
+        path = joinpath(dir, "check.h5")
+        cone = NullCone(6, 6)
+        source = worldtube_source(BOUNCING, cone, 0.0, 8.0, 0.5)
+        whole = CharacteristicEvolution(cone, source; reset=:linear)
+        evolve!(whole)
+        ev = CharacteristicEvolution(cone, source; reset=:linear)
+        evolve!(ev; steps=7)
+        save_checkpoint(path, ev)
+        again = load_checkpoint(path, source)
+        @test again.reset === :linear
+        evolve!(again)
+        @test same_bits(coneJ(again), coneJ(whole))
+        h5open(h5 -> delete_attribute(h5, "reset"), path, "r+")
+        @test load_checkpoint(path, source).reset === :point
+    end
+end
+
 @testset "A step that is too long is an error and not a waveform" begin
     cone = NullCone(8, 8)
     source = NoisySource(worldtube_source(ROTATING, cone, 0.0, 6000.0, 30.0), 1e-13)

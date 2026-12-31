@@ -56,7 +56,7 @@ The package is new and has not been used on a binary. On analytic worldtubes
 it reproduces the linearised Bondi–Sachs solution and the Teukolsky wave,
 gives no news for pure-gauge motion, and agrees with SpECTRE's CCE on the
 same worldtube data for the strain, the news and `Ψ₄ … Ψ₂`. `Ψ₀` needs
-shorter steps than the defaults. It runs in `Float64` on one CPU thread.
+`reset = :linear`, which is not the default, or much shorter steps. It runs in `Float64` on one CPU thread.
 
 ## Documents
 

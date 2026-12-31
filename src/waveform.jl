@@ -196,7 +196,8 @@ function load_series(path, options)
         g = h5["scri"]
         a = attributes(g)
         for (name, value) in pairs(options)
-            found = read(a[String(name)])
+            # Without it, it is from when there was only `:point`.
+            found = name === :reset && !haskey(a, "reset") ? "point" : read(a[String(name)])
             found == value || throw(ArgumentError(
                 "$path was written with $name = $found, and now it is $value; a run is " *
                 "continued with the options it was started with"))
@@ -213,7 +214,7 @@ end
 
 """
     extract_waveform(worldtube, output; lmax, nradial = 12, output_lmax = 8, stride = 1,
-                     cadence, filter = ConeFilter(lmax - 2), until = Inf,
+                     cadence, filter = ConeFilter(lmax - 2), reset = :point, until = Inf,
                      checkpoint = output * ".checkpoint", checkpoint_steps = 200,
                      progress = nothing) -> (; u, steps, rows)
 
@@ -226,6 +227,8 @@ reads.
 - `output_lmax`: the modes written;
 - `stride`: a step of the evolution is `2 stride` samples of the worldtube;
 - `cadence`: the inertial time between two rows, by default a step;
+- `reset`: how `J` at the worldtube is set after a step, see [`CharacteristicEvolution`](@ref).
+  `Ψ₀` from a distant worldtube needs `:linear`, or much shorter steps;
 - `until`: the last worldtube time to use.
 
 **A run can be continued.** After every `checkpoint_steps` steps and at the end its state is
@@ -242,9 +245,11 @@ function extract_waveform(worldtube::AbstractString, output::AbstractString;
                           output_lmax::Integer=8, stride::Integer=1,
                           cadence::Union{Nothing,Real}=nothing,
                           filter::Union{Nothing,ConeFilter,Missing}=missing,
+                          reset::Symbol=:point,
                           until::Real=Inf,
                           checkpoint::AbstractString=output * ".checkpoint",
                           checkpoint_steps::Integer=200, progress=nothing)
+    check_reset(reset)
     checkpoint_steps ≥ 1 || throw(ArgumentError(
         "there is at least one step between checkpoints, got $checkpoint_steps"))
     source = StridedSource(FileSource(worldtube; lmax), stride)
@@ -259,7 +264,8 @@ function extract_waveform(worldtube::AbstractString, output::AbstractString;
     φ = cone.filter
     options = (; worldtube_radius=b.sphere.radius, cone_lmax=l, nradial=Int(nradial),
                filter=φ === nothing ? Float64[] : [φ.lmax, φ.α, φ.halfpower],
-               stride=Int(stride), row_step, output_lmax=Int(output_lmax))
+               stride=Int(stride), row_step, output_lmax=Int(output_lmax),
+               reset=String(reset))
 
     gauge = PartiallyFlatGauge()
     if ispath(checkpoint)
@@ -273,7 +279,7 @@ function extract_waveform(worldtube::AbstractString, output::AbstractString;
         ispath(output) && throw(ArgumentError(
             "$output exists and there is no checkpoint $checkpoint to continue it from; " *
             "delete it to start again"))
-        ev = CharacteristicEvolution(cone, source; gauge)
+        ev = CharacteristicEvolution(cone, source; gauge, reset)
         series = ScriSeries(ev.u, row_step)
         # Checked before there is a file.
         ScriObserver(ev; lmax=output_lmax, step=row_step, series)
