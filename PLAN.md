@@ -529,10 +529,31 @@ are `CODE.md`, "The evolution".**)** What it found:
 **SpECTRE's row, 2026-12-30:** the strain, the news and `Ψ₄ … Ψ₂` agree
 with SpECTRE's to between `2·10⁻⁶` and `6·10⁻⁵` of their size, the strain's
 difference being SpECTRE's own distance from the analytic one; `Ψ₁` to
-`10⁻³`. **`Ψ₀` at the defaults does not agree:** it is off by 2 to 8 times
-its size, the step's error times `R³`. It converges to SpECTRE's at fourth
-order in the step, to `2·10⁻³` at steps of `1/16` with 8 radial points.
-What to do about it is **(open)**. `CODE.md`, "What SpECTRE returned".
+`10⁻³`. **`Ψ₀` at the defaults did not agree:** it was off by 2 to 8 times
+its size, converging to SpECTRE's at fourth order in the step. `CODE.md`,
+"What SpECTRE returned".
+
+**`Ψ₀`, fixed on 2026-12-31** (pull request 5). The cause was the reset of
+`J` at the worldtube after each step, which step 6 introduced: changing that
+one Gauss–Lobatto point adds a multiple of its Lagrange polynomial along the
+ray, and `Ψ₀` takes `2R³` times its third derivative at scri⁺. A formula
+with no free parameter reproduces the measured errors. The correction is now
+spread linearly along the ray, `reset = :linear`, the default by Erik's
+decision; `:point` remains, and an old checkpoint goes on with it.
+
+- **`Ψ₀` against SpECTRE at the defaults:** `6.6·10⁻⁴` at `R = 50` and
+  `4.2·10⁻³` at `100`, whatever the number of radial points; `Ψ₁`
+  `4·10⁻⁴` and `1.3·10⁻³`. The strain and `Ψ₄` are unchanged.
+- **The strain's drift over `1000 M`** at `R = 15` is 3 to 6 times smaller.
+- **Slightly worse,** by at most a factor of 2.2: the news of the orbiting
+  and the rotating hole in their first hundreds of `M`, and the strain of
+  the regular linearised solution by about a fifth.
+- **Not separated:** how much of the `4·10⁻³` at `R = 100` is SpECTRE's
+  own, whose `Ψ₀` drifts after the pulse there.
+- **The first gate on a cluster** (Symmetry, x86-64) found one bound in
+  `riemann_tests` that held on arm64 only by rounding; it is relative now.
+
+`CODE.md`, "The reset and `Ψ₀`".
 
 **(Done 2026-12-30, SpECTRE's row blocked then:** 3572 assertions at one and at
 four threads; the suite takes six minutes. The formulas, their sources and
