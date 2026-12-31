@@ -28,25 +28,70 @@ The solver depends on this package, never the other way round.
 
 ## Commands
 
-The whole suite, at one thread and at four:
+The tests run in tiers, each within a budget, by the rules of TreeAMR's
+[`TESTING.md`](https://github.com/eschnett/TreeAMR.jl/blob/main/TESTING.md), which hold for
+every Tree* repository; `CODE.md`, "Tests", says what is in which tier here. The tier variable
+is `TREEWAVEEXTRACT_TEST_TIER` (`quick` unless set; `gate`; `full` is the same set as `gate`). A
+run sizes itself by its core budget (`TREE_TEST_CORES`, three unless set), never by the machine,
+and takes the machine-wide test lock, waiting for it while another run holds it. The layout over
+processes, the tiers and the lock are TreeAMR's shared test code, `test/shared/TreeTests.jl`,
+which `test/runtests.jl` includes from the TreeAMR in the test environment. **No test starts
+subprocesses**, so there is no MPI run and nothing beside the test processes counts against the
+budget.
+
+**Before opening a pull request, the local run**: the quick tier (two minutes in three
+processes; the budget is five):
 
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test()'
+JULIA_NUM_PRECOMPILE_TASKS=3 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
-```bash
-julia --project=. -e 'using Pkg; Pkg.test(julia_args=["--threads=4"])'
-```
-
-One file or several (once per checkout, first
-`julia --project=test -e 'using Pkg; Pkg.instantiate()'`):
+One file or several, in one process (once per checkout, first
+`julia --project=test -e 'using Pkg; Pkg.instantiate()'`), in the quick tier or with its gate
+testsets too. The gate tier is not run as a suite on the laptop:
 
 ```bash
 julia --project=test test/runtests.jl conventions_tests
 ```
 
-A new test file is `test/<name>_tests.jl`, listed in `TEST_FILES` in
-`test/runtests.jl`; the suite fails on one that is not.
+```bash
+TREEWAVEEXTRACT_TEST_TIER=gate julia --project=test test/runtests.jl scri_tests
+```
+
+A new test file is `test/<name>_tests.jl` and one line in `TEST_FILES` in
+`test/test_groups.jl`; the suite fails on one that is not listed. It includes no helper: every
+test process has the files of `TEST_HELPERS` already, and what a second test file uses goes into
+one of them.
+
+**Before a merge, the gate**: the gate tier on a cluster, on the pull request's head commit, as
+`jobs/gate.toml` (one CPU node: bounds-checked at one thread, and on four threads). There is no
+`jobs/gate-gpu.toml`, since the package has no device code. `ci/gate.sh` runs TreeAMR's script on
+this repository, from the test environment, which must be instantiated: it snapshots the commit,
+submits and reports; with `--post` it sets the commit status `gate`, which a session may do on
+the head commit of a pull request it opened and nowhere else. `TESTING.md` is the standing answer
+for these jobs:
+
+```bash
+ci/gate.sh submit --site symmetry --post
+```
+
+```bash
+ci/gate.sh collect --site symmetry --post
+```
+
+**The full run** is the gate's, since no test is longer: there is no `jobs/full.toml`.
+
+**On GitHub** (`.github/workflows/CI.yml`) the quick run is every pull request's and every push's
+to `main`, and the scheduled run is the gate tier, daily if `main` changed and every Monday.
+Either by hand, which is Erik's to allow as a push is:
+
+```bash
+gh workflow run CI.yml -f run=quick
+```
+
+```bash
+gh workflow run CI.yml -f run=scheduled
+```
 
 The Teukolsky wave through SpECTRE's CCE (`CODE.md`, "The reference run"), in this order;
 the second needs SpECTRE's release executables and Linux, the others the tests' project:
@@ -154,7 +199,8 @@ julia --project=test --threads=6 scripts/check_scri.jl
 - **SpacetimeMetrics' `boost(m, v)` moves the hole at `−v`.**
 - **Wrap a metric in `OpaqueMetric`** (`test/helpers/opaque.jl`) before asking for
   its second derivatives or its Riemann tensor in a test: 80 s of compiling
-  otherwise, for each type of metric.
+  otherwise, for each type of metric. What needs the Riemann or the Ricci tensor goes into
+  `riemann_tests`, which is the gate's: a process takes 5 GB to compile it.
 - **SpECTRE's nodal files have `φ` fastest,** although its tutorial says `θ`
   (`CODE.md`, "SpECTRE's worldtube file"). Its strings have to be ASCII, which HDF5.jl's
   are not by default.
@@ -165,9 +211,10 @@ julia --project=test --threads=6 scripts/check_scri.jl
 
 - The remote is `git@github.com:eschnett/TreeWaveExtract.jl.git` (public, made
   2026-12-30). A push is Erik's to allow, each time. `.github/workflows/CI.yml`
-  has not run.
+  has not run, and `main` does not require the `gate` status yet.
 - `Manifest.toml` files are gitignored. `test/Project.toml` takes the package
-  by path and SpacetimeMetrics from its GitHub `main`, through `[sources]`.
+  by path and SpacetimeMetrics from its GitHub `main`, through `[sources]`, and
+  TreeAMR from General, for the shared test code alone.
   The sibling checkouts under `~/src/jl` are not what the tests see; do not
   edit them from here. The package itself has SpacetimeMetrics as a weak
   dependency, for the analytic providers in `ext/`.

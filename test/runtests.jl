@@ -1,35 +1,84 @@
-# The test suite. With no arguments it runs every file of `TEST_FILES`; with
-# test file names as arguments it runs those:
+# The test suite (TreeAMR's TESTING.md has the rules; "Tests" in CODE.md
+# what is in which tier). With no arguments it runs the files of this
+# run's tier, `TREEWAVEEXTRACT_TEST_TIER` (`quick` unless set; `gate`,
+# `full`), split over as many processes as the core budget allows,
+# `TREE_TEST_CORES` (3 unless set), holding the machine-wide test lock.
+# With test file names as arguments it runs those, in this process:
 #
-#     julia --project=test test/runtests.jl conventions_tests
+#     julia --project=test test/runtests.jl conventions_tests cone_tests
+#
+# which is also how each process of the suite is started.
+# `TREE_TEST_VERBOSE=1` prints every testset's time.
+#
+# The shared test code, `TreeTests`, comes from the TreeAMR in the test
+# environment, which ships its `test/` directory.
 
 using Test
+# Not `using`: TreeAMR exports `save_checkpoint` and `load_checkpoint` too.
+import TreeAMR
 
-# Every test file, in the order they run. Each runs on its own.
-const TEST_FILES = ["package_tests", "conventions_tests", "sample_tests",
-                    "modes_tests", "file_tests", "psi4_tests", "adm_tests",
-                    "radiation_tests", "spectre_tests",
-                    "bondi_tests", "cone_tests", "hypersurface_tests",
-                    "evolution_tests", "scri_tests"]
+include(joinpath(pkgdir(TreeAMR), "test", "shared", "TreeTests.jl"))
+using .TreeTests
 
-const UNKNOWN = setdiff(ARGS, TEST_FILES)
-isempty(UNKNOWN) || throw(ArgumentError(
-    "no test file is called $(join(UNKNOWN, ", ")); the suite takes test file " *
-    "names without `.jl`, and there are $(join(TEST_FILES, ", "))"))
-const SELECTED = isempty(ARGS) ? TEST_FILES : filter(in(ARGS), TEST_FILES)
+const TIER = set_tier!("TreeWaveExtract")
+include("test_groups.jl")
 
-@info "Running $(length(SELECTED)) test file(s) on $(Threads.nthreads()) thread(s)"
+const VERBOSE = get(ENV, "TREE_TEST_VERBOSE", "") == "1"
 
-@testset "TreeWaveExtract.jl" begin
-    @testset "Every test file is listed" begin
-        # A file that `TEST_FILES` does not name never runs, and nothing else
-        # would notice.
-        ondisk = [first(splitext(f)) for f in readdir(@__DIR__) if endswith(f, "_tests.jl")]
-        @test issetequal(ondisk, TEST_FILES)
-    end
-    for file in SELECTED
-        @testset "$file" begin
-            include("$file.jl")
+const START = time()
+const PASSED = Ref(false)
+
+any(startswith("--"), ARGS) &&
+    throw(ArgumentError("the suite takes test file names and no options: no file " *
+                        "starts subprocesses, so there is no --plain or " *
+                        "--subprocesses half; got " * join(ARGS, " ")))
+
+if isempty(ARGS)
+    # The suite: this process starts the others and waits for them.
+    const PLAN = suite_plan(tier_files(TEST_FILES))
+    const NPROCESSES = suite_processes(PLAN)
+    @info "Running the $TIER tier of the tests in $(length(PLAN.groups)) process(es) " *
+          "of $(PLAN.threads) thread(s), on a budget of $(PLAN.budget) cores"
+    try
+        with_test_lock() do
+            @testset "TreeWaveExtract.jl" begin
+                @testset "Every test file is in a tier" begin
+                    # A file that `TEST_FILES` does not name runs in no
+                    # tier, and nothing else would notice.
+                    @test isempty(unlisted_test_files(TEST_FILES, @__DIR__))
+                end
+                run_suite(PLAN, @__FILE__)
+            end
         end
+        PASSED[] = true
+    finally
+        report_left_out(; files=left_out_files(TEST_FILES))
+        println("\nAt most $NPROCESSES test process(es) at a time.")
+        report_outcome("TreeWaveExtract", PASSED[], time() - START)
+    end
+else
+    foreach(f -> include(joinpath(@__DIR__, f)), TEST_HELPERS)
+
+    const SELECTED = selected_test_files(TEST_FILES, ARGS)
+    @info "Running $(length(SELECTED)) test file(s) in the $TIER tier on " *
+          "$(Threads.nthreads()) thread(s)"
+
+    try
+        with_test_lock() do
+            @testset verbose = VERBOSE "TreeWaveExtract.jl" begin
+                for file in SELECTED
+                    timed(file) do
+                        @testset verbose = VERBOSE "$file" begin
+                            include("$file.jl")
+                        end
+                    end
+                end
+            end
+        end
+        PASSED[] = true
+    finally
+        report_times()
+        report_left_out()
+        report_outcome("TreeWaveExtract", PASSED[], time() - START)
     end
 end

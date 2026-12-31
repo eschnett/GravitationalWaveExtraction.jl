@@ -1,6 +1,7 @@
 # The partially flat gauge, the waveform at scri⁺ and its file. The references are the null
-# rays of a worldtube with other angles, exact solutions whose waveform is known, the Riemann
-# tensor, and the identities among the outputs.
+# rays of a worldtube with other angles, exact solutions whose waveform is known, and the
+# identities among the outputs. `riemann_tests` has the Weyl scalars against the Riemann
+# tensor, and `psi4_tests` `Ψ₄` against that at finite radius.
 
 using HDF5
 using LinearAlgebra
@@ -12,13 +13,9 @@ using TreeWaveExtract: FlatBoundary, ScriCut, ScriSeries, SpinHarmonics, as_arra
                        grid_directions, interpolate_modes, lagrange, mode_matrix, next_row!,
                        outer_data
 
-include("helpers/scri_cases.jl")
-isdefined(@__MODULE__, :OpaqueMetric) || include("helpers/opaque.jl")
-
 # The exact cone of the orbiting hole, which three testsets start from.
 const ORBITING_START = exact_volume(ORBITING, 0.0; lmax=12)
 
-largest(f) = maximum(abs, f)
 falls(errs, factor, floor) =
     all(errs[i + 1] < max(errs[i] / factor, floor) for i in 1:(length(errs) - 1))
 
@@ -85,14 +82,16 @@ end
                                                         gauge=PartiallyFlatGauge())
 end
 
-@testset "Moving coordinates make no news: $name" for (name, case, volume, u0, u1, table) in [
+# The quick tier has the orbiting hole, which has the steps too and whose cone is there.
+@tier_each tier @testset "Moving coordinates make no news: $name" for
+        (name, case, volume, u0, u1, table, tier) in [
     ("flat space on a wavy surface", WAVY, () -> exact_volume(WAVY, 0.7; lmax=16), 0.7, 3.7,
-     (; angular=[(l, 8, 0.25) for l in (8, 12, 16)], steps=[], floor=3e-3)),
+     (; angular=[(l, 8, 0.25) for l in (8, 12, 16)], steps=[], floor=3e-3), :gate),
     ("the bouncing hole", BOUNCING, () -> exact_volume(BOUNCING, 5.0; lmax=12), 5.0, 17.0,
-     (; angular=[(l, 8, 0.25) for l in (6, 8, 10)], steps=[], floor=2e-5)),
+     (; angular=[(l, 8, 0.25) for l in (6, 8, 10)], steps=[], floor=2e-5), :gate),
     ("the orbiting hole", ORBITING, () -> ORBITING_START, 0.0, 12.0,
      (; angular=[(l, 8, 0.25) for l in (6, 8, 10)],
-      steps=[(10, 8, h) for h in (2.0, 1.0, 0.5)], floor=1e-7))]
+      steps=[(10, 8, h) for h in (2.0, 1.0, 0.5)], floor=1e-7), :quick)]
     # Guards the gauge: any term of it that is wrong is a wave where there is none. From the
     # exact J on the first cone, so that no transient hides it.
     first = volume()
@@ -183,70 +182,17 @@ end
     @test radial[3] < 1e-6
 end
 
-@testset "The Teukolsky wave has its strain from two worldtube radii" begin
+@tier_each tier @testset "The Teukolsky wave has its strain from a worldtube at R = $R" for
+        (R, tier) in ((10.0, :quick), (20.0, :gate))
     # Guards the whole way from a metric to a waveform. What is left is the step's error and
     # the wave's own second order, which alone has other modes than (2, 0).
-    for R in (10.0, 20.0)
-        big, small = [teukolsky_errors(; a, R, h=0.1, n=8) for a in (1e-1, 1e-2)]
-        fine = teukolsky_errors(; a=1e-4, R, h=0.05, n=8)
-        @info "strain, news, Ψ₄, other modes" R Tuple(big)[1:4] Tuple(small)[1:4] Tuple(fine)[1:4]
-        @test big.others / small.others ≈ 10 rtol = 0.1
-        @test fine.strain < 2e-6 && fine.news < 2e-6 && fine.psi4 < 2e-5
-        coarse = teukolsky_errors(; a=1e-4, R, h=0.1, n=8)
-        @test 10 < coarse.strain / fine.strain < 25
-    end
-end
-
-@testset "Ψ₄ at finite radius approaches that at scri⁺ as 1/R" begin
-    # Guards the two halves of the package against each other: sign, factor and phase.
-    m = TeukolskyWave(; amplitude=1e-4, width=1.0)
-    (; w) = teukolsky_errors(; a=1e-4, R=10.0, h=0.05, n=8, to=2.0)
-    k = findall(t -> -1 ≤ t - 10 ≤ 1, w.t)
-    scri = w[:psi4, 2, 0][k]
-    errs = map((20.0, 40.0, 80.0)) do R
-        sphere = ExtractionSphere((0, 0, 0), R, 8)
-        finite = map(w.t[k]) do t
-            u = t - 10                                  # both clocks are t − r
-            provider = analytic_provider(OpaqueMetric(m), R + u; order=2)
-            psi4_modes(sample(provider, sphere, R + u)).modes[7]
-        end
-        largest(finite - scri) / largest(scri)
-    end
-    @info "R Ψ₄ at R = 20, 40, 80 against scri⁺" errs
-    @test errs[1] / errs[2] ≈ 2 rtol = 0.2
-    @test errs[2] / errs[3] ≈ 2 rtol = 0.2
-end
-
-@testset "The Weyl scalars are the Riemann tensor's: $name" for (name, metric, R, u0, u1, h, u,
-                                                              scale, tol) in [
-    ("a moving, displaced hole", boost(translate(KerrSchild(1e-4), SVector(0, 1.0, 0.3, 0.5)),
-                                       SVector(0.2, 0.1, -0.15)),
-     15.0, 0.0, 3.0, 0.25, -14.0, 1e-4, (3e-1, 1e-2, 1e-3, 5e-4, 5e-4)),
-    ("the Teukolsky wave", TeukolskyWave(; amplitude=1e-4, width=1.0), 10.0, 4.0, 12.0, 0.05,
-     0.8, 1e-4, (3e-3, 1e-3, 1e-3, 1e-3, 1e-3))]
-    # Guards the tetrad, sign and factor of each, Ψ₁ and Ψ₀ above all, which no other exact
-    # solution here has. To first order in the curvature the tetrad of scri⁺ is flat space's.
-    l = 10
-    sphere = ExtractionSphere((0, 0, 0), R, l)
-    J = metric isa TeukolskyWave ? nothing :
-        exact_J(exact_volume(Moving(metric, R), u0; lmax=14), NullCone(l, 8))
-    (; w) = extract(metric, sphere, u0, u1, h; J, flatten=J !== nothing, n=8)
-    k = findfirst(t -> abs(t - R - u) < 1e-9, w.t)
-    ns = sphere.normals[2:3:end, 1:5:end]
-    opaque = OpaqueMetric(metric)
-    at(r) = map(ns) do n
-        x = SVector(u + r, (r * n)...)
-        flat_weyl(RiemannTensor(opaque, x), SpacetimeMetrics.metric(opaque, x), n)
-    end
-    a, b = at(500.0), at(1000.0)
-    for (i, (q, s)) in enumerate((:psi0 => 2, :psi1 => 1, :psi2 => 0, :psi3 => -1, :psi4 => -2))
-        # Without the term in 1/r.
-        exact = @. 2 * 1000.0^(6 - i) * getindex(b, i) - 500.0^(6 - i) * getindex(a, i)
-        ours = evaluate(sphere.grid, w[q][:, k], s)[2:3:end, 1:5:end]
-        @info "$name, $q" largest(exact) / scale largest(ours - exact) / scale
-        @test largest(ours - exact) < tol[i] * scale
-        i in (1, 2, 3) && @test largest(exact) > 20tol[i] * scale
-    end
+    big, small = [teukolsky_errors(; a, R, h=0.1, n=8) for a in (1e-1, 1e-2)]
+    fine = teukolsky_errors(; a=1e-4, R, h=0.05, n=8)
+    @info "strain, news, Ψ₄, other modes" R Tuple(big)[1:4] Tuple(small)[1:4] Tuple(fine)[1:4]
+    @test big.others / small.others ≈ 10 rtol = 0.1
+    @test fine.strain < 2e-6 && fine.news < 2e-6 && fine.psi4 < 2e-5
+    coarse = teukolsky_errors(; a=1e-4, R, h=0.1, n=8)
+    @test 10 < coarse.strain / fine.strain < 25
 end
 
 @testset "The Bianchi identities hold on a strong wave and converge" begin

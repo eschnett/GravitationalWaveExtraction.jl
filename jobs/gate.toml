@@ -1,0 +1,64 @@
+# The gate (TreeAMR's TESTING.md, "Gate, on a cluster"): the gate tier of
+# the suite on one CPU node, two ways side by side, on the head commit of
+# a pull request before it is merged. `ci/gate.sh` snapshots the commit,
+# submits this spec, and posts the result as the commit status `gate`; by
+# hand:
+#
+#     simlaunch snapshot . --study <study> --rev <commit>
+#     simlaunch prepare <study> --site symmetry --spec jobs/gate.toml
+#     simlaunch submit <study> jobs/gate.toml --site symmetry
+#
+# The budget is ten minutes of run time; the job asks for twenty, since a
+# short job is backfilled sooner. Each run sizes itself by its
+# `TREE_TEST_CORES`, and the two together stay below the 64 cores of
+# Symmetry's nodes, the smallest here. TreeWaveExtract has no MPI and no
+# device code, so there is no third run and no `jobs/gate-gpu.toml`.
+name = "gate"
+description = "TreeWaveExtract's gate tier: bounds-checked at one thread, and on threads"
+env = "test"
+mode = "parallel"
+
+# Every testset's time is printed, which says what to move when a run goes
+# over its budget.
+[vars]
+TREEWAVEEXTRACT_TEST_TIER = "gate"
+TREE_TEST_VERBOSE = "1"
+
+[site.symmetry]                     # one AMD node, 64 cores
+julia = "1.13"                      # the project's floor, on Symmetry only
+time = "20:00"
+
+[site.trillium]
+time = "20:00"
+
+[site.fir]
+time = "20:00"
+
+[site.nibi]
+time = "20:00"
+
+[site.rorqual]
+time = "20:00"
+
+# The whole tier under forced bounds checks, at one thread.
+[[run]]
+label = "bounds"
+cmd = "test/runtests.jl"
+threads = 1
+julia_args = ["--check-bounds=yes"]
+vars = { TREE_TEST_CORES = "12" }
+
+# The whole tier on four threads. The transforms are serialised by a lock
+# in the package, whose reason (CODE.md, "Known limitations") was measured
+# on macOS: `modes_tests` compares transforms from several tasks with those
+# of one, which says something on threads only.
+[[run]]
+label = "threads"
+cmd = "test/runtests.jl"
+threads = 4
+vars = { TREE_TEST_CORES = "40" }
+
+# One line a run, for `ci/gate.sh`: the run's last line says whether it
+# passed and how long it took.
+[after]
+cmd = "for d in $SIMLAUNCH_JOBDIRS; do echo \"gate $(basename \"$(dirname \"$d\")\"): $(grep -h '^TreeWaveExtract tests, ' \"$d\"/output.log | tail -1)\"; done"

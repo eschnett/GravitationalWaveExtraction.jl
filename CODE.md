@@ -965,7 +965,8 @@ The hypersurface equations of Moxon et al. (2020) in `y`, each integrated from `
 
 ### What was measured
 
-In `bondi_tests`. "The modes" is the production path.
+In `bondi_tests`, and the vacuum equations in `riemann_tests`. "The modes" is the production
+path.
 
 - **Schwarzschild at rest,** Kerr-Schild, at `15 M` from the modes: `β`, `U`, `J`, `∂rU`,
   `∂rJ` below `7·10⁻¹⁶`; `H`, `Hr`, `∂uR` zero; `Q` to `5.5·10⁻¹⁵` and `ðR` to
@@ -1816,7 +1817,7 @@ HDF5, with a dataset for each output by the names of the table above.
 
 ### What was measured of the waveform
 
-In `scri_tests`, and the tables by `scripts/check_scri.jl`. "Largest" is over all rows and modes
+In `scri_tests`, `riemann_tests` and `psi4_tests`, and the tables by `scripts/check_scri.jl`. "Largest" is over all rows and modes
 to `ℓ = 8`.
 
 **Moving coordinates make no news.** From the exact `J` on the first cone, which the null rays
@@ -2487,45 +2488,77 @@ same name is regular at the origin and has another profile.
 
 ## Tests
 
-`test/runtests.jl` runs every file of its list, or the files named as
-arguments; it has no tiers and does not use TreeAMR's shared test code
-**(proposed)**. The suite takes six to seven minutes on a machine that is busy with other work, 90 s of them to compile
-SpacetimeMetrics' second derivatives and its Riemann tensor. The tests hide the
-metric's type from both behind `test/helpers/opaque.jl`, so that they compile once
-and not for each type of metric.
+The suite follows TreeAMR's
+[`TESTING.md`](https://github.com/eschnett/TreeAMR.jl/blob/main/TESTING.md): tiers, a core
+budget, the machine-wide lock, and the layout over processes, all from TreeAMR's shared test code
+(`test/shared/TreeTests.jl`), which `test/runtests.jl` includes from the TreeAMR in the test
+environment; the package itself does not depend on TreeAMR. `test/test_groups.jl` lists every test
+file with its weight and its tier, and the helper files, which every test process includes first.
+Each file then runs on its own. No file starts subprocesses.
 
-- **`package_tests`:** the public names, the package loads the transforms'
-  backend itself, the round trip, the signature of the tests' metrics.
-- **`conventions_tests`:** everything marked (checked) above.
-- **`sample_tests`:** the spheres, the providers and the sampled quantities,
-  against `BigFloat` differences.
-- **`modes_tests`:** the names, the closed form of a static hole, the decay and
-  the convergence, the transforms from several tasks. The last says something
-  only on several threads.
-- **`file_tests`:** the round trip, the layout, restarts, crashes, refusals.
-- **`psi4_tests`:** `Ψ₄` against the Riemann tensor and against the Teukolsky wave,
-  its sign, its modes and the energy it carries.
-- **`adm_tests`:** the integrals on Kerr-Schild holes.
-- **`radiation_tests`:** the mode sums and the running integrals.
-- **`spectre_tests`:** SpECTRE's points, the evaluation at them, the format, the values, and
-  the scripts on files in SpECTRE's layout. It takes 12 s alone.
+**There are two tiers (proposed),** quick and gate; `full` is the gate's set, since nothing here
+runs longer than minutes. In the quick tier every file but `riemann_tests` runs, with some
+testsets left out:
 
-- **`cone_tests`:** the radial matrices and solvers on manufactured data, `ð` at fixed `r`, the
-  filter.
-- **`hypersurface_tests`:** the hierarchy on Schwarzschild, the rotating hole and the linearised
-  solution, and against the null cone. It takes a minute alone.
-- **`evolution_tests`:** the evolution against the null cone at a later time and against the
-  linearised solution, its order, stability and noise, the gauge's functions, the observer, the
-  checkpoint and the files. It adds some 55 s to the suite, and takes 80 s alone.
-- **`scri_tests`:** the interpolation on the sphere, the gauge transformation against the null
-  rays, no news from moving coordinates, the linearised and the Teukolsky wave's strain, news and
-  `Ψ₄`, the Weyl scalars against the Riemann tensor, the identities, the waveform's file, the
-  entry point on a growing file, and the script on a file in SpECTRE's layout. It adds some 75 s
-  to the suite, and takes over three minutes alone, most of them to compile the Riemann tensor.
-- **`bondi_tests`:** the Bondi–Sachs data against closed forms and against the null cone, the
-  spin weights, a rotated sphere, the modes against the provider, the analytic worldtubes'
-  vacuum equations and news, and the script on a file in SpECTRE's layout. It adds 20 s
-  to the suite, and takes 80 s alone, 50 of them to compile the Ricci tensor.
+| Left to the gate | seconds | What the quick tier keeps |
+|---|---|---|
+| `riemann_tests`, the whole file | 142 | `Ψ₄` against the Teukolsky wave's closed form, its falloff on holes, and against scri⁺; the Weyl scalars by the type-D relation, a hole's `Ψ₂` and the Bianchi identities. That the analytic worldtubes are vacuum is the gate's alone |
+| `hypersurface_tests`: "The hierarchy is the vacuum equations", the spinning and the bouncing hole | 18 | flat space on a wavy surface, which has the largest `J` |
+| `evolution_tests`: "An exact nonlinear evolution is followed", the bouncing hole | 15 | flat space on a wavy surface |
+| `evolution_tests`: "The … hole stays stable", the orbiting hole | 6 | the bouncing hole |
+| `scri_tests`: "Moving coordinates make no news", the wavy surface and the bouncing hole | 25 | the orbiting hole, which has the steps' convergence too |
+| `scri_tests`: "The Teukolsky wave has its strain", from `R = 20` | 7 | from `R = 10` |
+
+**The suite is bound by compilation,** and what compiles is SpacetimeMetrics' second derivatives
+(half a minute and 3.5 GB a process) and its Riemann tensor (a minute more, 5 to 6 GB), and the
+null cone's rays for each type of metric (10 to 20 s). The tests hide the metric's type from the
+first two behind `test/helpers/opaque.jl`, so that they compile once and not for each type.
+
+**`riemann_tests` is the gate's for its memory (proposed):** beside two other processes it took a
+run to 10.5 GB, against the 8 GB `TESTING.md` allows on the laptop; a hint of 2 GB for the heap
+(`--heap-size-hint`) left it at 4.9 GB and took longer. Everything that needs the tensor is in that
+one file, which costs one compilation in place of the three it was.
+
+**Measured on the laptop on 2026-12-30,** at a load of 5 to 19 from other work, waiting for the
+lock not counted:
+
+| Run | Took |
+|---|---|
+| quick, `Pkg.test()`: three processes of one thread | 116 and 110 s, and 124 and 119 s with `Pkg`'s own work; 7.1 and 7.6 GB resident in all at most, of the 8 allowed |
+| quick with `--check-bounds=yes` | 119 s; 6.5 GB |
+| gate, by file: `riemann_tests`, `scri_tests`, `evolution_tests`, `hypersurface_tests` | 147, 93, 81 and 63 s |
+| the same with `--check-bounds=yes` | 137, 100, 88 and 68 s |
+| gate on a cluster; scheduled, on GitHub; quick, on GitHub | not run yet |
+
+The other files have no gate testsets, and `riemann_tests`' time is its compilation.
+
+**The estimate for the quick job on GitHub** is 5 to 9 minutes of its ten, in one job. The suite
+is 119 s here with bounds checks; TreeMultiPatch's, 55 to 85 s on this laptop, took 116 s there,
+1.4 to 2.1 times as long, which makes 2.8 to 4.2 minutes. Setup took the siblings' quick jobs 2 to
+5 minutes on 2026-12-30, most of it to precompile after a new release of TreeAMR. If it does not
+hold, the next to move is `psi4_tests`' comparison with scri⁺, or the job becomes two.
+
+**The transforms' lock on Linux threads** ([Known
+limitations](#known-limitations-and-open-questions)) is tested first by the scheduled run's
+four-thread job and the gate's threaded run. On macOS `modes_tests` and `scri_tests` pass on three.
+
+| File | What it asserts | quick, s | gate, s |
+|---|---|---|---|
+| `package_tests` | the public names; the package loads the transforms' backend itself; the round trip; the signature of the tests' metrics | 1 | 1 |
+| `conventions_tests` | everything marked (checked) above | 3 | 3 |
+| `sample_tests` | the spheres, the providers and the sampled quantities, against `BigFloat` differences | 33 | 33 |
+| `modes_tests` | the names, the closed form of a static hole, the decay and the convergence, the transforms from several tasks, which say something only on several threads | 5 | 5 |
+| `file_tests` | the round trip, the layout, restarts, crashes, refusals | 8 | 8 |
+| `psi4_tests` | `Ψ₄` against the Teukolsky wave and against scri⁺, its sign, its modes, its two tetrads and the energy it carries | 87 | 87 |
+| `riemann_tests` | against SpacetimeMetrics' Riemann and Ricci tensors: `Ψ₄` with both tetrads and off vacuum, the Weyl scalars at scri⁺, the analytic worldtubes' vacuum equations | – | 142 |
+| `adm_tests` | the integrals on Kerr-Schild holes | 4 | 4 |
+| `radiation_tests` | the mode sums and the running integrals | 2 | 2 |
+| `spectre_tests` | SpECTRE's points, the evaluation at them, the format, the values, and the scripts on files in SpECTRE's layout | 12 | 12 |
+| `bondi_tests` | the Bondi–Sachs data against closed forms and against the null cone, the spin weights, a rotated sphere, the modes against the provider, the analytic worldtubes' news, the script on a file in SpECTRE's layout | 25 | 25 |
+| `cone_tests` | the radial matrices and solvers on manufactured data, `ð` at fixed `r`, the filter | 7 | 7 |
+| `hypersurface_tests` | the hierarchy on Schwarzschild, the rotating hole and the linearised solution, and against the null cone | 46 | 59 |
+| `evolution_tests` | the evolution against the null cone at a later time and against the linearised solution, its order, stability and noise, the gauge's functions, the observer, the checkpoint and the files | 64 | 77 |
+| `scri_tests` | the interpolation on the sphere, the gauge transformation against the null rays, no news from moving coordinates, the linearised and the Teukolsky wave's strain, news and `Ψ₄`, the identities, the waveform's file, the entry point on a growing file, the script on a file in SpECTRE's layout | 85 | 89 |
 
 SpacetimeMetrics is a dependency of the tests, and a weak one of the package.
 

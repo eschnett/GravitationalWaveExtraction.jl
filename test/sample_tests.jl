@@ -11,8 +11,6 @@ using StaticArrays
 using Test
 using TreeWaveExtract
 
-isdefined(@__MODULE__, :OpaqueMetric) || include("helpers/opaque.jl")
-
 const Big4 = SVector{4,BigFloat}
 const FIRST_STEP = big"1e-20"       # error about 1e-40
 const SECOND_STEP = big"1e-15"      # error about 1e-30

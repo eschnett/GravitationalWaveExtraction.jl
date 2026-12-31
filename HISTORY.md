@@ -13,6 +13,7 @@
 - [The normal-based tetrad for `Ψ₄`](#the-normal-based-tetrad-for-ψ₄)
 - [Step 7 — Scri⁺: gauge, news, strain, Weyl scalars](#step-7--scri-gauge-news-strain-weyl-scalars)
 - [SpECTRE's reference run](#spectres-reference-run)
+- [Test tiers and CI](#test-tiers-and-ci)
 
 ## Origin
 
@@ -362,3 +363,39 @@ job ran both radii of the Teukolsky wave (`scripts/spectre/symmetry_job.sh`, job
 
 The numbers are `CODE.md`, "What SpECTRE returned". The suite was not run again: the change
 to code is in a script's command-line block, which no test runs.
+
+## Test tiers and CI
+
+**2026-12-30.** Erik asked for the CI to be set up by TreeAMR's `TESTING.md`, which holds for
+every Tree* repository. The tests run on TreeAMR's shared test code, in a quick and a gate tier;
+`.github/workflows/CI.yml` was rewritten; `jobs/gate.toml` and `ci/gate.sh` are new. The tiers,
+the times and the estimate for GitHub are in `CODE.md`, "Tests".
+
+**Superseded: step 0's plain runner,** and its CI file. Step 0 had proposed no tiers, no lock and
+no use of the shared code, to keep TreeAMR out of the tests' dependencies. `TESTING.md` asks for
+all three, and the tests depend on TreeAMR now; the package does not. The file's cron, 8:00 UTC,
+"the slot after TreeMultiPatch's", was no longer one: the repositories run from 17:00 to 20:00,
+TreeBSSN the last, and this one took 20:20.
+
+**No macOS job.** `TESTING.md` had one macOS cell in the scheduled run until that day, when Erik
+took macOS out of every repository's (TreeAMR's `HISTORY.md`, "No macOS on GitHub").
+
+**What moved.** The comparisons with the Riemann and the Ricci tensor went from `psi4_tests`,
+`bondi_tests` and `scri_tests` into `riemann_tests`, and `Ψ₄` at finite radius against that at scri⁺
+from `scri_tests` to `psi4_tests`, so that each long compilation is paid for once. The Teukolsky
+wave's two radii and the two moving holes became testsets of their own, for the tiers. No assertion
+was dropped or changed: the five files have the same 334 as before, in six. The test files no
+longer include their helpers.
+
+**Proposed:**
+
+- Two tiers; `full` is the gate's set, and there is no `jobs/full.toml`.
+- `riemann_tests` is the gate's as a whole. It fits the quick tier's time, 145 s with it in three
+  processes, and not its memory: 10.5 GB against 8.
+- One quick job on GitHub, not shards.
+- The gate on 12 and 40 cores of a node, nine processes each.
+- No TagBot and no Dependabot: the package is not registered, and `TESTING.md` asks for neither.
+
+**Weighed and dropped:** compiling the quick tier at `-O1` or `-O0`, as TreeGRRMHD does, which
+took `riemann_tests` from 162 to 117 and 106 s and `scri_tests` from 89 to 78 s, and is not
+needed; and a hint for the heap's size, which did not make the Riemann tensor's compilation small.
