@@ -16,6 +16,7 @@
 - [Test tiers and CI](#test-tiers-and-ci)
 - [The rename to GravitationalWaveExtraction](#the-rename-to-gravitationalwaveextraction)
 - [What spoils `Ψ₀`](#what-spoils-ψ₀)
+- [The upstream reports](#the-upstream-reports)
 
 ## Origin
 
@@ -446,3 +447,19 @@ kind, none by more than a factor of 2.2; `CODE.md`, "The reset and `Ψ₀`", lis
   Teukolsky strain's between two steps. With the default both errors are at a floor.
 
 `CODE.md`, "The reset and `Ψ₀`", has the measurements and what was tried.
+
+## The upstream reports
+
+**2026-12-31.** Erik had what the steps found in other projects reported, after each claim was
+checked again against the projects' current sources.
+
+- **AbstractSphericalHarmonics:** the transforms' failure under threads
+  (eschnett/AbstractSphericalHarmonics.jl#4), their slowness on several threads (#5) and the
+  in-place functions' allocations (#6). The check found why a lock is not enough on macOS:
+  LLVM's OpenMP runtime tells threads apart by their stacks, and Julia's tasks have their own.
+- **SpECTRE:** `LMaxFactor` read from `BufferDepth` (sxs-collaboration/spectre#7740), the
+  `(3, ±3)` mode of `LinearizedBondiSachs` (#7741), the tutorial's order of nodal worldtube data
+  (#7742) and five slips in the Cce documentation (#7743). SpECTRE was not built for any of
+  them; the reports say what each rests on.
+- **Not sent:** the misprints in Barkett et al. (2020) and Moxon et al. (2020, 2023), which
+  `CODE.md`, "Where the papers disagree", lists.
