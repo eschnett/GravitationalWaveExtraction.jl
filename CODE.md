@@ -1401,7 +1401,8 @@ from a distant worldtube.** With `δ` what `J(−1)` is off by,
       |δΨ₀| ≈ 2R³ · (h⁴/2880) |∂_u⁴J(−1)| · |ℓ₀‴(1)|
 
   which goes as `h⁴`, `R²` for a wave, whose `J(−1)` is `J⁽¹⁾/R`, and as `n^4.4` from 8 to 16
-  points, where `n^4.6` was measured. For the Teukolsky wave of [the reference run](#the-reference-run) it has no free number:
+  points, where `n^4.6` was measured. For the Teukolsky wave of [the reference
+  run](#the-reference-run) it has no free number:
 
   | over the largest `Ψ₀` | `n = 6` | 8 | 10 | 12 | 16 |
   |---|---|---|---|---|---|
@@ -1434,7 +1435,7 @@ the largest difference of any mode from SpECTRE's:
   wave's own second order. At `R = 100` SpECTRE's `Ψ₀` drifts after the pulse, to `3.6·10⁻⁵` of a peak
   of `8.6·10⁻³`, where this package's stays at `2.6·10⁻⁵` and falls.
 - **The closed form is the Riemann tensor's** to `1.5·10⁻⁴` in `Ψ₀` and `3·10⁻⁵` in `Ψ₁`, at
-  `a = 10⁻⁴` and width 1, extrapolated from `r = 125` and `250`. From the `r = 500` and `1000` of
+  `a = 10⁻⁴` and width 1, extrapolated from `r = 62.5` and `125`. From the `r = 500` and `1000` of
   `riemann_tests` rounding, which goes as `r⁵`, leaves `10⁻²` in `Ψ₀`.
 - **On the orbiting hole** `Ψ₀Ψ₂ − ⅔Ψ₁²` over `⅔Ψ₁²` is `1.2·10⁻⁵` for `1.0·10⁻²` at `h = M/2`, and
   `3.1·10⁻⁶` for `3.2·10⁻⁴` at `M/4`, with 12 points.
@@ -1459,8 +1460,9 @@ the largest difference of any mode from SpECTRE's:
 **Tried and not taken,** on the same wave:
 
 - **No reset** does as well for `Ψ₀`, and it is what SpECTRE does. The neutral mode is then free, and
-  the strain is worse by up to six times at coarse steps.
-- **`(1 − y)³/8` for `(1 − y)/2`** is a static mode and changes `J⁽³⁾` by `δ`: `Ψ₀` is off by `2.0` and
+  the strain's error against the exact one is 6 and 17 times that with `:linear` at `R = 50` and `100`
+  and steps of `1/2`.
+- **`(1 − y)³/8` for `(1 − y)/2`** is a static mode and changes `J⁽³⁾` by `δ`: `Ψ₀` is off by `2.0·10⁻³` and
   `7.0·10⁻³` for `R = 50` and `100`.
 - **The filter** does not matter: off, at `α = 108, p = 8`, or without `keep_ends` the error stays at
   `1.9` to `2.1`, and without the reset at `6.6·10⁻⁴`.
@@ -1476,7 +1478,8 @@ the largest difference of any mode from SpECTRE's:
 - **A fit of `J` by `z` and `z³`** gives `2·10⁻³`, because the wave's `J` has no other power of `z`;
   it is wrong where `J` has.
 
-**The default is `:point`** still **(open)**: `:linear` is the better one in all that was measured.
+**The default is `:point`** still **(open)**: `:linear` is the better one in all that was measured but the
+one number above.
 
 ### The sources
 
